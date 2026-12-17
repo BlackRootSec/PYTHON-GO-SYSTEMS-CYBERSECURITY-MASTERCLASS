@@ -1,0 +1,296 @@
+<section id="ch06">
+<h1>Chapter 6: Concurrency — Goroutines, Channels, Asyncio, and Threads</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Compare Go's CSP concurrency model (goroutines + channels) with Python's asyncio and threading.</li>
+    <li>Understand the Global Interpreter Lock (GIL) and its impact on Python parallelism.</li>
+    <li>Implement concurrent programs in both languages.</li>
+    <li>Analyze scheduling: Go's M:N scheduler versus Python's OS thread and event loop models.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Modern software is I/O-bound and concurrent. Web servers, proxies, scrapers, and security scanners must manage thousands of simultaneous connections. Go's goroutines (lightweight, ~2KB initial stacks, M:N scheduled onto OS threads) and channels (communicating sequential processes) make concurrent programming approachable and safe. Python offers asyncio (single-threaded cooperative concurrency) and threading/multiprocessing (preemptive OS threads / separate processes), each with distinct trade-offs. Choosing the wrong model can turn a fast service into a slow, fragile one.</p>
+</div>
+
+<h2>6.1 Concurrency Model Comparison</h2>
+
+<table class="comparison-table">
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>Go</th>
+      <th>Python</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Model</td>
+      <td>CSP (Communicating Sequential Processes)</td>
+      <td>Asyncio (event loop) + threading + multiprocessing</td>
+    </tr>
+    <tr>
+      <td>Unit of concurrency</td>
+      <td>goroutine (~2 KB initial stack, growable)</td>
+      <td>coroutine (asyncio) / OS thread (threading) / process (multiprocessing)</td>
+    </tr>
+    <tr>
+      <td>Scheduler</td>
+      <td>Go runtime M:N scheduler (goroutines onto OS threads)</td>
+      <td>asyncio: single-threaded event loop; threading: OS preemptive</td>
+    </tr>
+    <tr>
+      <td>Communication</td>
+      <td>Channels (typed, synchronized)</td>
+      <td>Queues, shared memory, locks</td>
+    </tr>
+    <tr>
+      <td>Parallel CPU-bound</td>
+      <td>Yes (GOMAXPROCS OS threads, true parallelism)</td>
+      <td>No for CPU-bound (GIL); use multiprocessing</td>
+    </tr>
+    <tr>
+      <td>Context switching</td>
+      <td>User-space, fast</td>
+      <td>asyncio: cooperative; threading: OS preemptive</td>
+    </tr>
+    <tr>
+      <td>Keyword/construct</td>
+      <td><code>go func()</code>, <code>chan T</code>, <code>&lt;-</code>, <code>select</code></td>
+      <td><code>async def</code>, <code>await</code>, <code>threading.Thread</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>6.2 Go Implementation: Goroutines and Channels</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>concurrency.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"sync"
+	"time"
+)
+
+// worker processes jobs from a channel and sends results to another channel.
+func worker(id int, jobs <-chan int, results chan<- int, wg *sync.WaitGroup) {
+	defer wg.Done()
+	for j := range jobs {
+		fmt.Printf("worker %d started job %d\n", id, j)
+		time.Sleep(time.Millisecond * 100) // simulate work
+		results <- j * 2
+	}
+	fmt.Printf("worker %d finished\n", id)
+}
+
+func main() {
+	const numJobs = 5
+	const numWorkers = 3
+
+	jobs := make(chan int, numJobs)
+	results := make(chan int, numJobs)
+
+	var wg sync.WaitGroup
+
+	// Launch workers (goroutines)
+	for w := 1; w <= numWorkers; w++ {
+		wg.Add(1)
+		go worker(w, jobs, results, &wg)
+	}
+
+	// Send jobs
+	for j := 1; j <= numJobs; j++ {
+		jobs <- j
+	}
+	close(jobs) // no more jobs will be sent
+
+	// Collect results in a goroutine so we don't deadlock
+	go func() {
+		wg.Wait()        // wait for all workers to finish
+		close(results)   // close results channel once all workers done
+	}()
+
+	// Read results until channel is closed
+	for result := range results {
+		fmt.Printf("result: %d\n", result)
+	}
+
+	fmt.Println("All jobs completed.")
+}</pre>
+</div>
+
+<h2>6.3 Python Implementation: asyncio and Threading</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>concurrency.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+concurrency.py - Python asyncio cooperative concurrency and threading.
+"""
+
+import asyncio
+import threading
+import time
+
+# Async worker coroutine (cooperative, single-threaded event loop)
+async def async_worker(worker_id: int, job: int) -> int:
+    print(f"async worker {worker_id} started job {job}")
+    await asyncio.sleep(0.1)  # non-blocking sleep yields to event loop
+    print(f"async worker {worker_id} finished job {job}")
+    return job * 2
+
+async def async_main() -> None:
+    tasks = [
+        asyncio.create_task(async_worker(i, i))
+        for i in range(1, 6)
+    ]
+    results = await asyncio.gather(*tasks)
+    print(f"async results: {results}")
+
+# Threading worker (preemptive OS threads, subject to GIL for CPU work)
+def thread_worker(worker_id: int, job: int, results: list, lock: threading.Lock) -> None:
+    print(f"thread worker {worker_id} started job {job}")
+    time.sleep(0.1)
+    with lock:
+        results.append(job * 2)
+    print(f"thread worker {worker_id} finished job {job}")
+
+def thread_main() -> None:
+    results: list = []
+    lock = threading.Lock()
+    threads = [
+        threading.Thread(target=thread_worker, args=(i, i, results, lock))
+        for i in range(1, 6)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print(f"thread results: {results}")
+
+def main() -> None:
+    print("=== asyncio (cooperative, single-threaded) ===")
+    asyncio.run(async_main())
+
+    print("\n=== threading (preemptive OS threads, GIL-bound) ===")
+    thread_main()
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>6.4 Line-by-Line Deconstruction</h2>
+
+<h3>Go</h3>
+<ul>
+  <li><code>go worker(...)</code>: The <code>go</code> keyword launches a goroutine—a lightweight thread managed by the Go runtime, not the OS. Goroutines start with ~2 KB stacks that grow and shrink as needed.</li>
+  <li><code>jobs <-chan int</code>: Receive-only channel. <code>results chan<- int</code>: Send-only channel. Direction restrictions prevent accidental misuse at compile time.</li>
+  <li><code>close(jobs)</code>: Closes the channel, signaling that no more values will be sent. Receivers can detect closure via the two-value form <code>v, ok := <-jobs</code>.</li>
+  <li><code>sync.WaitGroup</code>: Coordinates waiting for a collection of goroutines to finish. <code>wg.Add(1)</code> increments; <code>wg.Done()</code> decrements; <code>wg.Wait()</code> blocks until zero.</li>
+  <li><code>for result := range results</code>: Iterates over a channel until it is closed, then exits the loop.</li>
+</ul>
+
+<h3>Python</h3>
+<ul>
+  <li><code>async def async_worker(...)</code>: Declares a coroutine. It does not run until awaited or scheduled on an event loop.</li>
+  <li><code>await asyncio.sleep(0.1)</code>: Yields control back to the event loop without blocking the OS thread. Other coroutines can run during the sleep.</li>
+  <li><code>asyncio.create_task(...)</code>: Schedules a coroutine as a Task on the event loop, running concurrently with other tasks.</li>
+  <li><code>asyncio.gather(*tasks)</code>: Concurrently awaits multiple tasks and returns their results in order.</li>
+  <li><code>threading.Thread(...)</code>: Creates an OS thread. Python threads are preemptively scheduled by the OS, but the GIL ensures only one thread executes Python bytecode at a time.</li>
+  <li><code>with lock:</code>: Acquires a <code>threading.Lock</code> and guarantees release on exit, preventing race conditions on shared <code>results</code> list.</li>
+</ul>
+
+<h2>6.5 Output Comparison</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Go Output</span>
+    <span>stdout</span>
+  </div>
+  <pre>$ go run concurrency.go
+worker 1 started job 1
+worker 2 started job 2
+worker 3 started job 3
+worker 1 started job 4
+worker 2 started job 5
+worker 3 finished
+result: 2
+worker 1 finished
+result: 4
+result: 8
+worker 2 finished
+result: 10
+All jobs completed.</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Python Output</span>
+    <span>stdout</span>
+  </div>
+  <pre>$ python3 concurrency.py
+=== asyncio (cooperative, single-threaded) ===
+async worker 1 started job 1
+async worker 2 started job 2
+async worker 3 started job 3
+async worker 4 started job 4
+async worker 5 started job 5
+async worker 1 finished job 1
+async worker 2 finished job 2
+async worker 3 finished job 3
+async worker 4 finished job 4
+async worker 5 finished job 5
+async results: [2, 4, 6, 8, 10]
+
+=== threading (preemptive OS threads, GIL-bound) ===
+thread worker 1 started job 1
+thread worker 2 started job 2
+...
+thread results: [2, 4, 6, 8, 10]</pre>
+</div>
+
+<h2>6.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Concurrency</div>
+  <p><strong>1. Race Conditions (Go):</strong> Accessing shared memory from multiple goroutines without synchronization causes data races. Go's <code>go run -race</code> builds with the race detector enabled and reports data races at runtime. Always protect shared state with <code>sync.Mutex</code> or communicate via channels.</p>
+  <p><strong>2. Channel Deadlocks:</strong> If all goroutines are blocked waiting on channel operations that can never proceed, the Go runtime detects the deadlock and panics with <code>fatal error: all goroutines are asleep - deadlock!</code>.</p>
+  <p><strong>3. GIL and Python Security:</strong> The GIL makes Python threads safe from many data races by accident (only one thread runs bytecode at once), but it does NOT make compound operations atomic. <code>x += 1</code> is still a race in Python. For true parallelism on CPU-bound work, use <code>multiprocessing</code> (separate processes, separate GILs).</p>
+  <p><strong>4. Asyncio Cancellation:</strong> asyncio tasks can be cancelled at <code>await</code> points. If a coroutine holds a resource (lock, file handle) when cancelled, it must use <code>try/finally</code> or <code>async with</code> to release it, otherwise resources leak.</p>
+</div>
+
+<h2>6.7 Performance Considerations</h2>
+<p>Goroutines are cheap: you can run hundreds of thousands concurrently in a single process because they are multiplexed onto a small number of OS threads by the Go scheduler. Python asyncio coroutines are also lightweight but run on a single thread—excellent for I/O-bound concurrency (thousands of HTTP requests) but useless for CPU-bound parallelism. Python threads are OS threads (expensive, ~1-8 MB stacks each) and are GIL-constrained for CPU work.</p>
+
+<h2>6.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Channel Fan-out/Fan-in:</strong> Write a Go program that fans out work to N workers and fans in results from M channels using <code>select</code>.</li>
+  <li><strong>Asyncio Web Fetcher:</strong> Write a Python asyncio program that fetches multiple URLs concurrently using <code>aiohttp</code>.</li>
+  <li><strong>Race Detector:</strong> Write a Go program with an intentional data race (shared counter without mutex), then run it with <code>go run -race</code> to observe the detection.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 6 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What is the initial stack size of a Go goroutine?</li>
+    <li><strong>Question 2:</strong> What prevents Python threads from achieving true parallelism on CPU-bound work?</li>
+    <li><strong>Question 3:</strong> What does Go's <code>go run -race</code> detect?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> Approximately 2 KB (growable as needed).<br>
+    <strong>2:</strong> The Global Interpreter Lock (GIL), which allows only one thread to execute Python bytecode at a time.<br>
+    <strong>3:</strong> Data races: concurrent access to shared memory where at least one access is a write and no synchronization is used.
+  </div>
+</div>
+</section>

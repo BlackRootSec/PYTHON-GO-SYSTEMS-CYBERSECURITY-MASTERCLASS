@@ -1,0 +1,223 @@
+<section id="ch24">
+<h1>Chapter 24: Software Design Patterns and Architecture — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Implement the Strategy pattern in Python and Go.</li>
+    <li>Compare class inheritance (Python) with interface composition (Go).</li>
+    <li>Understand when to use composition over inheritance.</li>
+    <li>Apply dependency inversion in both languages.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Design patterns are proven solutions to recurring problems. Python uses classes and duck typing; Go uses interfaces and composition. The same pattern looks different in each language—understanding both makes you a better architect.</p>
+</div>
+
+<h2>24.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Concept</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Polymorphism</td>
+      <td>Duck typing / base classes</td>
+      <td>Interfaces (implicit satisfaction)</td>
+    </tr>
+    <tr>
+      <td>Inheritance</td>
+      <td>Class inheritance (<code>class Child(Parent)</code>)</td>
+      <td>No inheritance—embedding (composition)</td>
+    </tr>
+    <tr>
+      <td>Abstraction</td>
+      <td><code>abc.ABC</code>, <code>@abstractmethod</code></td>
+      <td>Interfaces</td>
+    </tr>
+    <tr>
+      <td>Dependency injection</td>
+      <td>Constructor arguments</td>
+      <td>Interface-typed struct fields</td>
+    </tr>
+    <tr>
+      <td>Strategy pattern</td>
+      <td>Callable objects / functions</td>
+      <td>Interface + struct implementing it</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>24.2 Python Implementation — Strategy Pattern</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>strategy.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>"""strategy.py - Strategy pattern with duck typing."""
+
+from abc import ABC, abstractmethod
+
+
+class PaymentStrategy(ABC):
+    @abstractmethod
+    def pay(self, amount: float) -> None:
+        pass
+
+
+class CreditCardPayment(PaymentStrategy):
+    def __init__(self, card_number: str) -> None:
+        self.card_number = card_number
+
+    def pay(self, amount: float) -> None:
+        print(f"Paid ${amount:.2f} with credit card {self.card_number}")
+
+
+class PayPalPayment(PaymentStrategy):
+    def __init__(self, email: str) -> None:
+        self.email = email
+
+    def pay(self, amount: float) -> None:
+        print(f"Paid ${amount:.2f} with PayPal ({self.email})")
+
+
+class Order:
+    def __init__(self, strategy: PaymentStrategy) -> None:
+        self.strategy = strategy
+
+    def checkout(self, amount: float) -> None:
+        self.strategy.pay(amount)
+
+
+def main() -> None:
+    order = Order(CreditCardPayment("1234-5678"))
+    order.checkout(99.99)
+
+    order = Order(PayPalPayment("user@example.com"))
+    order.checkout(49.99)
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>24.3 Go Implementation — Strategy Pattern</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>strategy.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+// PaymentStrategy is an interface—any type with a Pay method satisfies it.
+type PaymentStrategy interface {
+	Pay(amount float64)
+}
+
+type CreditCardPayment struct {
+	CardNumber string
+}
+
+func (c CreditCardPayment) Pay(amount float64) {
+	fmt.Printf("Paid $%.2f with credit card %s\n", amount, c.CardNumber)
+}
+
+type PayPalPayment struct {
+	Email string
+}
+
+func (p PayPalPayment) Pay(amount float64) {
+	fmt.Printf("Paid $%.2f with PayPal (%s)\n", amount, p.Email)
+}
+
+type Order struct {
+	Strategy PaymentStrategy
+}
+
+func (o Order) Checkout(amount float64) {
+	o.Strategy.Pay(amount)
+}
+
+func main() {
+	order := Order{Strategy: CreditCardPayment{CardNumber: "1234-5678"}}
+	order.Checkout(99.99)
+
+	order = Order{Strategy: PayPalPayment{Email: "user@example.com"}}
+	order.Checkout(49.99)
+}</pre>
+</div>
+
+<h2>24.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python3 strategy.py</span>
+  </div>
+  <pre>Paid $99.99 with credit card 1234-5678
+Paid $49.99 with PayPal (user@example.com)</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run strategy.go</span>
+  </div>
+  <pre>Paid $99.99 with credit card 1234-5678
+Paid $49.99 with PayPal (user@example.com)</pre>
+</div>
+
+<h2>24.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>class PaymentStrategy(ABC)</code>: Abstract base class defining the interface.</li>
+  <li><code>@abstractmethod</code>: Forces subclasses to implement <code>pay</code>.</li>
+  <li><code>Order</code> holds a <code>strategy</code> object—composition over inheritance.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>type PaymentStrategy interface</code>: Go interfaces are satisfied implicitly—no <code>implements</code> keyword.</li>
+  <li><code>func (c CreditCardPayment) Pay(...)</code>: Value receiver satisfies the interface.</li>
+  <li><code>Order.Strategy</code> holds the interface—swappable at runtime.</li>
+</ul>
+
+<h2>24.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Design Patterns</div>
+  <p><strong>1. Dependency injection:</strong> Injecting abstractions makes it easy to substitute test doubles or mock security controls—use this to test authentication and authorization.</p>
+  <p><strong>2. Strategy injection:</strong> If strategy objects come from untrusted input (e.g., deserialized plugins), validate them before use.</p>
+  <p><strong>3. Composition vs inheritance:</strong> Deep inheritance hierarchies obscure behavior and make security audits harder—favor composition.</p>
+</div>
+
+<h2>24.7 Performance Considerations</h2>
+<p>Go's interface dispatch (itable lookup) is slightly slower than direct calls but far faster than Python's attribute lookup. Both are negligible compared to I/O.</p>
+
+<h2>24.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Sorting strategies:</strong> Implement bubble sort and quicksort as strategies; switch between them at runtime.</li>
+  <li><strong>Logger abstraction:</strong> Define a <code>Logger</code> interface/abstract class with console and file implementations.</li>
+  <li><strong>Go embedding:</strong> Embed a struct inside another and observe promoted methods (composition).</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 24 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> How does Go satisfy an interface—explicitly or implicitly?</li>
+    <li><strong>Question 2:</strong> What Python module defines abstract base classes?</li>
+    <li><strong>Question 3:</strong> What does Go use instead of class inheritance?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> Implicitly—a type satisfies an interface by implementing its methods.<br>
+    <strong>2:</strong> <code>abc</code> (<code>ABC</code>, <code>@abstractmethod</code>).<br>
+    <strong>3:</strong> Embedding (struct composition).
+  </div>
+</div>
+</section>

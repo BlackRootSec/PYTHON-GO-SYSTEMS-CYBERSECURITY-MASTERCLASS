@@ -1,0 +1,327 @@
+<section id="ch15">
+<h1>Chapter 15: Processes and Process Management — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Create child processes in Python (subprocess) and Go (os/exec).</li>
+    <li>Capture stdout/stderr and check exit codes in both languages.</li>
+    <li>Send signals to processes (Ctrl-C, termination) cross-platform.</li>
+    <li>Understand the process lifecycle: fork, exec, wait, zombie prevention.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Systems programming means interacting with the operating system. Launching and managing external programs is fundamental to automation, build tools, and security tooling. Python's <code>subprocess</code> and Go's <code>os/exec</code> are the standard, safe ways to do this.</p>
+</div>
+
+<h2>15.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Run command, capture output</td>
+      <td><code>subprocess.run([...], capture_output=True, text=True)</code></td>
+      <td><code>exec.Command("cmd", args...).Output()</code></td>
+    </tr>
+    <tr>
+      <td>Run command, no capture</td>
+      <td><code>subprocess.run([...])</code></td>
+      <td><code>cmd.Run()</code></td>
+    </tr>
+    <tr>
+      <td>Exit code access</td>
+      <td><code>result.returncode</code></td>
+      <td><code>err.(*exec.ExitError).ExitCode()</code></td>
+    </tr>
+    <tr>
+      <td>Send signal</td>
+      <td><code>proc.send_signal(signal.SIGTERM)</code></td>
+      <td><code>proc.Process.Signal(syscall.SIGTERM)</code></td>
+    </tr>
+    <tr>
+      <td>Wait for process</td>
+      <td><code>proc.wait()</code></td>
+      <td><code>proc.Wait()</code></td>
+    </tr>
+    <tr>
+      <td>Environment variables</td>
+      <td><code>env=os.environ.copy()</code></td>
+      <td><code>cmd.Env = os.Environ()</code></td>
+    </tr>
+    <tr>
+      <td>Working directory</td>
+      <td><code>cwd="/path"</code></td>
+      <td><code>cmd.Dir = "/path"</code></td>
+    </tr>
+    <tr>
+      <td>Cross-platform signals</td>
+      <td><code>signal.SIGINT</code>, <code>signal.SIGTERM</code> (Ctrl-C = SIGINT on Unix, generates KeyboardInterrupt on Windows)</td>
+      <td><code>os.Interrupt</code>, <code>syscall.SIGTERM</code> (Windows: <code>os.Interrupt</code> works for Ctrl-C)</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout callout-warning">
+  <div class="callout-title">Cross-Platform Note</div>
+  <p>Windows PowerShell and WSL2 Kali Bash differ in signal handling and path separators. Python's <code>subprocess</code> and Go's <code>os/exec</code> abstract most differences, but <code>SIGTERM</code> behaves differently on Windows. Test on both platforms.</p>
+</div>
+
+<h2>15.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>process.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+process.py - Process management in Python.
+Runs an external command, captures output, and handles signals.
+"""
+
+import os
+import signal
+import subprocess
+import sys
+import time
+
+
+def run_capture(command: list[str]) -> subprocess.CompletedProcess:
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    return result
+
+
+def run_streaming(command: list[str]) -> None:
+    proc = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        print(line, end="")
+    proc.wait()
+
+
+def send_signal_demo() -> None:
+    # Start a long-running process, then terminate it.
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    time.sleep(0.5)
+    proc.send_signal(signal.SIGTERM)
+    proc.wait()
+    print(f"Terminated with code {proc.returncode}")
+
+
+if __name__ == "__main__":
+    # Cross-platform: use 'dir' on Windows, 'ls' on Unix.
+    list_cmd = ["dir"] if os.name == "nt" else ["ls", "-la"]
+    result = run_capture(list_cmd)
+    print(f"Exit code: {result.returncode}")
+    print(result.stdout[:500])
+
+    print("\n--- Streaming output ---")
+    run_streaming(list_cmd)
+
+    print("\n--- Signal demo ---")
+    send_signal_demo()</pre>
+</div>
+
+<h2>15.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>process.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"syscall"
+	"time"
+)
+
+func runCapture(command string, args ...string) (string, error) {
+	cmd := exec.Command(command, args...)
+	output, err := cmd.Output()
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return "", fmt.Errorf("exit code %d: %w", exitErr.ExitCode(), err)
+		}
+		return "", err
+	}
+	return string(output), nil
+}
+
+func runStreaming(command string, args ...string) error {
+	cmd := exec.Command(command, args...)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	buf := make([]byte, 4096)
+	for {
+		n, err := stdout.Read(buf)
+		if n > 0 {
+			fmt.Print(string(buf[:n]))
+		}
+		if err != nil {
+			break
+		}
+	}
+	return cmd.Wait()
+}
+
+func sendSignalDemo() error {
+	cmd := exec.Command("python3", "-c", "import time; time.sleep(60)")
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	time.Sleep(500 * time.Millisecond)
+	if err := cmd.Process.Signal(os.Interrupt); err != nil {
+		return err
+	}
+	if err := cmd.Wait(); err != nil {
+		fmt.Printf("Process exited with error: %v\n", err)
+	}
+	fmt.Println("Process terminated")
+	return nil
+}
+
+func main() {
+	// Cross-platform list command.
+	var command string
+	var args []string
+	if runtime.GOOS == "windows" {
+		command = "dir"
+	} else {
+		command = "ls"
+		args = []string{"-la"}
+	}
+
+	output, err := runCapture(command, args...)
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+	fmt.Println(output[:500])
+
+	fmt.Println("\n--- Streaming output ---")
+	if err := runStreaming(command, args...); err != nil {
+		fmt.Println("Stream error:", err)
+	}
+
+	fmt.Println("\n--- Signal demo ---")
+	if err := sendSignalDemo(); err != nil {
+		fmt.Println("Signal demo error:", err)
+	}
+}</pre>
+</div>
+
+<div class="callout callout-warning">
+  <div class="callout-title">Go platform detection</div>
+  <p>Use <code>runtime.GOOS == "windows"</code> (not <code>os.Name</code>, which does not exist) to detect Windows. The example above uses the correct approach.</p>
+</div>
+
+<h2>15.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>python3 process.py</span>
+  </div>
+  <pre>Exit code: 0
+total 40
+drwxr-xr-x 1 user user 4096 ...
+...
+--- Streaming output ---
+total 40
+...
+--- Signal demo ---
+Terminated with code -15</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>go run process.go</span>
+  </div>
+  <pre>total 40
+-rw-r--r-- 1 user user ...
+...
+--- Streaming output ---
+total 40
+...
+--- Signal demo ---
+Process exited with error: signal: interrupt
+Process terminated</pre>
+</div>
+
+<h2>15.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>subprocess.run(..., capture_output=True, text=True)</code>: Runs a command, captures stdout/stderr as strings, and returns a <code>CompletedProcess</code>.</li>
+  <li><code>subprocess.Popen(...)</code>: Lower-level API for streaming output line by line.</li>
+  <li><code>proc.send_signal(signal.SIGTERM)</code>: Sends a termination signal to the child process.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>exec.Command("cmd", args...).Output()</code>: Runs a command and returns its stdout as bytes; returns an <code>ExitError</code> on non-zero exit.</li>
+  <li><code>cmd.StdoutPipe()</code>: Creates a pipe to read stdout while the command runs—enables streaming.</li>
+  <li><code>cmd.Process.Signal(os.Interrupt)</code>: Sends an interrupt signal (<code>SIGINT</code> on Unix, Ctrl-C handling on Windows).</li>
+  <li><code>defer cmd.Wait()</code> (not shown but recommended): Releases process resources and prevents zombies.</li>
+</ul>
+
+<h2>15.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Process Management</div>
+  <p><strong>1. Command injection:</strong> Never build command strings from untrusted input and pass them to a shell. Use argument lists (<code>[cmd, arg1, arg2]</code>) with <code>shell=False</code> (Python default) and <code>exec.Command</code> (Go default).</p>
+  <p><strong>2. Shell metacharacters:</strong> If you must use a shell, escape arguments with <code>shlex.quote()</code> (Python) or manual escaping (Go).</p>
+  <p><strong>3. Privilege escalation:</strong> Child processes inherit the parent's privileges. Don't run untrusted commands as root/administrator.</p>
+  <p><strong>4. Zombie processes:</strong> Always <code>wait()</code> on child processes to reap them and prevent zombie accumulation.</p>
+  <p><strong>5. Path manipulation:</strong> Validate working directories and executable paths—don't let users control <code>cwd</code> or command names directly.</p>
+</div>
+
+<h2>15.7 Performance Considerations</h2>
+<p>Process creation is expensive on both platforms. Reuse long-running processes or use threading/goroutines for concurrent I/O. Go's <code>os/exec</code> has less overhead than Python's <code>subprocess</code> due to native compilation, but both are dominated by OS process creation cost.</p>
+
+<h2>15.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Cross-platform wrapper:</strong> Write a function that lists directory contents, using <code>dir</code> on Windows and <code>ls -la</code> on Unix, in both languages.</li>
+  <li><strong>Signal handler:</strong> Start a long-running process, wait 1 second, then send <code>SIGTERM</code>/<code>os.Interrupt</code> and print the exit code.</li>
+  <li><strong>Exit code checker:</strong> Run a command that fails and print its non-zero exit code in both languages.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 15 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What Python module is the standard way to run external commands?</li>
+    <li><strong>Question 2:</strong> What Go package replaces Python's <code>subprocess</code>?</li>
+    <li><strong>Question 3:</strong> Why should you avoid <code>shell=True</code> (Python) or shell string execution (Go)?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>subprocess</code>.<br>
+    <strong>2:</strong> <code>os/exec</code>.<br>
+    <strong>3:</strong> Command injection risk—untrusted input with shell metacharacters can execute arbitrary commands.
+  </div>
+</div>
+</section>

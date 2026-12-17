@@ -1,0 +1,225 @@
+<section id="ch22">
+<h1>Chapter 22: Debugging and Profiling — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Use a debugger in Python (pdb / breakpoint) and Go (dlv).</li>
+    <li>Profile CPU and memory usage in both languages.</li>
+    <li>Interpret flame graphs and pprof output.</li>
+    <li>Debug common runtime errors: nil pointer, index out of range, attribute errors.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>All software has bugs. Debugging tools let you inspect live program state, while profilers reveal where time and memory are spent—essential for performance tuning and finding resource leaks.</p>
+</div>
+
+<h2>22.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Interactive debugger</td>
+      <td><code>pdb</code> / <code>breakpoint()</code></td>
+      <td><code>dlv</code> (Delve)</td>
+    </tr>
+    <tr>
+      <td>VS Code debugging</td>
+      <td>Python extension</td>
+      <td>Go extension + Delve</td>
+    </tr>
+    <tr>
+      <td>CPU profiling</td>
+      <td><code>cProfile</code>, <code>profile</code></td>
+      <td><code>runtime/pprof</code>, <code>go tool pprof</code></td>
+    </tr>
+    <tr>
+      <td>Memory profiling</td>
+      <td><code>tracemalloc</code>, <code>memory_profiler</code></td>
+      <td><code>runtime/pprof</code> heap profile</td>
+    </tr>
+    <tr>
+      <td>Trace execution</td>
+      <td><code>sys.settrace</code></td>
+      <td><code>runtime/trace</code></td>
+    </tr>
+    <tr>
+      <td>Print debugging</td>
+      <td><code>print()</code>, <code>pprint</code></td>
+      <td><code>fmt.Println</code>, <code>log.Printf</code>, <code>%#v</code></td>
+    </tr>
+    <tr>
+      <td>Panic / traceback</td>
+      <td>Traceback printed on uncaught exception</td>
+      <td>Stack trace printed on <code>panic</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>22.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>debug_me.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+debug_me.py - Example with a bug to debug.
+"""
+
+def compute(numbers: list[int]) -> int:
+    total = 0
+    for i, n in enumerate(numbers):
+        breakpoint()  # inspection point
+        total += n * i
+    return total
+
+
+def main() -> None:
+    data = [10, 20, 30]
+    print(compute(data))
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>Terminal command</span>
+    <span>python3 debug_me.py</span>
+  </div>
+  <pre>> /path/to/debug_me.py(7) compute()
+-> total += n * i
+(Pdb) n
+(Pdb) p n
+10
+(Pdb) p i
+0
+(Pdb) continue</pre>
+</div>
+
+<h2>22.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>debug_me.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+func compute(numbers []int) int {
+	total := 0
+	for i, n := range numbers {
+		// Set a breakpoint here with dlv
+		total += n * i
+	}
+	return total
+}
+
+func main() {
+	data := []int{10, 20, 30}
+	fmt.Println(compute(data))
+}</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>dlv debug debug_me.go</span>
+  </div>
+  <pre>Type 'help' for list of commands.
+(dlv) break compute.go:8
+Breakpoint 1 set at 0x... for main.compute() ./debug_me.go:8
+(dlv) continue
+&gt; main.compute() ./debug_me.go:8 (hits goroutine(1):1 total:1)
+(dlv) print n
+10
+(dlv) print i
+0
+(dlv) continue</pre>
+</div>
+
+<h2>22.4 Profiling Examples</h2>
+<h3>Python cProfile</h3>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python3 -m cProfile -s cumulative debug_me.py</span>
+  </div>
+  <pre>         4 function calls in 0.000 seconds
+   ncalls  tottime  percall   cumulative  percall   filename
+        1    0.000    0.000      0.000    0.000  debug_me.py:1(&lt;module&gt;)
+        1    0.000    0.000      0.000    0.000  debug_me.py:3(compute)
+        1    0.000    0.000      0.000    0.000  {built-in method builtins.exec}
+        1    0.000    0.000      0.000    0.000  {method 'disable' of '_lsprof.Profiler' objects}</pre>
+</div>
+
+<h3>Go pprof</h3>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go test -cpuprofile cpu.prof -bench .</span>
+  </div>
+  <pre>go tool pprof cpu.prof
+(pprof) top
+(pprof) list compute</pre>
+</div>
+
+<h2>22.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>breakpoint()</code>: Enters the Python debugger (<code>pdb</code>) at runtime.</li>
+  <li><code>pdb</code> commands: <code>n</code> (next), <code>p</code> (print), <code>c</code> (continue), <code>q</code> (quit).</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>dlv debug</code>: Starts Delve attached to the program.</li>
+  <li><code>break file:line</code>: Sets a breakpoint at a source line.</li>
+  <li><code>print expr</code>: Evaluates and prints an expression.</li>
+  <li><code>runtime/pprof</code>: Standard library profiling; <code>go tool pprof</code> analyzes the output.</li>
+</ul>
+
+<h2>22.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Debugging and Profiling</div>
+  <p><strong>1. Debuggers in production:</strong> Never leave debuggers or <code>breakpoint()</code> in production code—they can expose internals and allow arbitrary code execution.</p>
+  <p><strong>2. Profiling data:</strong> CPU/memory profiles may reveal input data or cryptographic keys held in memory. Treat profiles as sensitive.</p>
+  <p><strong>3. Panic traces:</strong> Go <code>panic</code> stack traces can leak file paths and internal structure—recover and log safely instead of exposing to users.</p>
+  <p><strong>4. Symbol information:</strong> Binaries with symbols (default in Go) aid reverse engineering. Strip symbols (<code>-ldflags="-s -w"</code>) for release builds if desired.</p>
+</div>
+
+<h2>22.7 Performance Considerations</h2>
+<p>Profiling adds overhead. Use sampling profilers (<code>cProfile</code>, <code>pprof</code>) in production with care. Go's pprof has low overhead and can run continuously on servers.</p>
+
+<h2>22.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Debugger:</strong> Set a breakpoint in a loop and inspect variables at each iteration in both languages.</li>
+  <li><strong>CPU profile:</strong> Profile a function that sums a large slice/array; identify the hot function.</li>
+  <li><strong>Panic recovery:</strong> Write a Go function that panics on nil input, then recover with <code>defer/recover</code>.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 22 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What Python built-in starts the interactive debugger?</li>
+    <li><strong>Question 2:</strong> What is the standard Go debugger?</li>
+    <li><strong>Question 3:</strong> What Go package provides CPU and memory profiling?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>breakpoint()</code> (enters <code>pdb</code>).<br>
+    <strong>2:</strong> <code>dlv</code> (Delve).<br>
+    <strong>3:</strong> <code>runtime/pprof</code>.
+  </div>
+</div>
+</section>

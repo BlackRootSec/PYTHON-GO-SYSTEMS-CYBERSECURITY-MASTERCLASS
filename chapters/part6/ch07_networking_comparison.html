@@ -1,0 +1,338 @@
+<section id="ch07">
+<h1>Chapter 7: Network Programming — TCP/UDP Sockets and HTTP Clients</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Implement TCP client/server sockets in Python and Go.</li>
+    <li>Implement UDP datagram communication in both languages.</li>
+    <li>Perform HTTP GET/POST requests using standard libraries.</li>
+    <li>Compare socket APIs: blocking (Python <code>socket</code>, Go <code>net</code>) versus idiomatic concurrency.</li>
+    <li>Understand network byte order, framing, and connection lifecycle.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Networking is the fabric of distributed systems, web services, and security tooling. Port scanners, proxies, web servers, and vulnerability scanners all rely on sockets. Understanding how Python's blocking socket API differs from Go's goroutine-per-connection model informs architectural decisions for high-concurrency network services.</p>
+</div>
+
+<h2>7.1 TCP Echo Server — Python</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>tcp_server.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+tcp_server.py - Blocking TCP echo server (one connection at a time).
+"""
+
+import socket
+import threading
+
+HOST = "127.0.0.1"
+PORT = 65432
+
+def handle_client(conn: socket.socket, addr: tuple) -> None:
+    with conn:
+        print(f"[+] Connected by {addr}")
+        while True:
+            data = conn.recv(1024)
+            if not data:
+                break
+            conn.sendall(data)  # echo back
+
+def main() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((HOST, PORT))
+        s.listen()
+        print(f"[*] Listening on {HOST}:{PORT}")
+        while True:
+            conn, addr = s.accept()
+            thread = threading.Thread(target=handle_client, args=(conn, addr), daemon=True)
+            thread.start()
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>tcp_client.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+tcp_client.py - Blocking TCP echo client.
+"""
+
+import socket
+
+HOST = "127.0.0.1"
+PORT = 65432
+
+def main() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.connect((HOST, PORT))
+        s.sendall(b"Hello, server")
+        data = s.recv(1024)
+        print(f"Received: {data.decode()}")
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>7.2 TCP Echo Server — Go</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>tcp_server.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"log"
+	"net"
+)
+
+func handleConnection(conn net.Conn) {
+	defer conn.Close()
+	fmt.Printf("[+] Connected by %s\n", conn.RemoteAddr())
+	io.Copy(conn, conn) // echo: copy reader to writer
+}
+
+func main() {
+	listener, err := net.Listen("tcp", "127.0.0.1:65432")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer listener.Close()
+	fmt.Printf("[*] Listening on 127.0.0.1:65432\n")
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			log.Println("accept error:", err)
+			continue
+		}
+		// One goroutine per connection — cheap and concurrent
+		go handleConnection(conn)
+	}
+}</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>tcp_client.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"bufio"
+	"fmt"
+	"log"
+	"net"
+	"os"
+)
+
+func main() {
+	conn, err := net.Dial("tcp", "127.0.0.1:65432")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer conn.Close()
+
+	fmt.Print("Enter message: ")
+	reader := bufio.NewReader(os.Stdin)
+	message, _ := reader.ReadString('\n')
+
+	fmt.Fprint(conn, message) // send to server
+
+	buf := make([]byte, 1024)
+	n, err := conn.Read(buf)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("Received: %s", buf[:n])
+}</pre>
+</div>
+
+<h2>7.3 HTTP Client — Python</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>http_client.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+http_client.py - HTTP GET/POST using urllib (standard library).
+"""
+
+import urllib.request
+import urllib.parse
+import json
+
+def get_request(url: str) -> dict:
+    with urllib.request.urlopen(url, timeout=10) as response:
+        data = response.read()
+        return json.loads(data)
+
+def post_request(url: str, payload: dict) -> dict:
+    data = urllib.parse.urlencode(payload).encode()
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=10) as response:
+        return json.loads(response.read())
+
+def main() -> None:
+    try:
+        result = get_request("https://httpbin.org/get")
+        print(f"GET origin: {result.get('origin')}")
+    except Exception as e:
+        print(f"GET error: {e}")
+
+    try:
+        result = post_request("https://httpbin.org/post", {"name": "Alice"})
+        print(f"POST form: {result.get('form')}")
+    except Exception as e:
+        print(f"POST error: {e}")
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>7.4 HTTP Client — Go</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>http_client.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+)
+
+type httpbinGet struct {
+	Origin string `json:"origin"`
+}
+
+type httpbinPost struct {
+	Form url.Values `json:"form"`
+}
+
+func getRequest(url string) (string, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	return string(body), nil
+}
+
+func postRequest(url string, form url.Values) (string, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.PostForm(url, form)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	return string(body), nil
+}
+
+func main() {
+	body, err := getRequest("https://httpbin.org/get")
+	if err != nil {
+		fmt.Printf("GET error: %v\n", err)
+	} else {
+		fmt.Printf("GET body (truncated): %.200s\n", body)
+	}
+
+	body, err = postRequest("https://httpbin.org/post", url.Values{"name": {"Alice"}})
+	if err != nil {
+		fmt.Printf("POST error: %v\n", err)
+	} else {
+		fmt.Printf("POST body (truncated): %.200s\n", body)
+	}
+}</pre>
+</div>
+
+<h2>7.5 Line-by-Line Deconstruction</h2>
+
+<h3>Python TCP</h3>
+<ul>
+  <li><code>socket.socket(socket.AF_INET, socket.SOCK_STREAM)</code>: Creates an IPv4 TCP stream socket.</li>
+  <li><code>s.bind((HOST, PORT))</code>: Associates the socket with a local address and port.</li>
+  <li><code>s.listen()</code>: Puts the socket into listening mode; the backlog queue is managed by the OS.</li>
+  <li><code>conn, addr = s.accept()</code>: Blocks until a client connects, returning a new socket for that connection and the client's address.</li>
+  <li><code>threading.Thread(..., daemon=True)</code>: Daemon threads are killed when the main program exits, preventing orphaned threads.</li>
+</ul>
+
+<h3>Go TCP</h3>
+<ul>
+  <li><code>net.Listen("tcp", "127.0.0.1:65432")</code>: Creates a TCP listener. Go's <code>net</code> package abstracts OS socket calls.</li>
+  <li><code>listener.Accept()</code>: Blocks waiting for the next connection.</li>
+  <li><code>go handleConnection(conn)</code>: Spawns a goroutine per connection. Goroutines are cheap (~2 KB), so this scales to tens of thousands of concurrent connections.</li>
+  <li><code>io.Copy(conn, conn)</code>: Reads from the connection and writes back to it—a compact echo implementation.</li>
+</ul>
+
+<h2>7.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Network Programming</div>
+  <p><strong>1. Buffer / Framing Attacks:</strong> <code>conn.recv(1024)</code> reads up to 1024 bytes but does not guarantee a complete message. Applications must implement framing (length prefixes, delimiters) to avoid desynchronization and parsing attacks.</p>
+  <p><strong>2. SSRF (Server-Side Request Forgery):</strong> If your HTTP client fetches user-supplied URLs, an attacker can make your server request internal services (e.g., <code>http://169.254.169.254</code> for cloud metadata). Validate and whitelist outbound URLs.</p>
+  <p><strong>3. No TLS in Examples:</strong> The examples use plain TCP and HTTP. In production, wrap sockets with TLS (<code>ssl</code> in Python, <code>crypto/tls</code> in Go) to encrypt traffic and verify certificates.</p>
+  <p><strong>4. Timeout Discipline:</strong> Always set timeouts on network operations (<code>timeout=10</code>, <code>http.Client{Timeout: ...}</code>). Missing timeouts allow attackers to exhaust connection pools with slowloris-style attacks.</p>
+</div>
+
+<h2>7.7 Performance Considerations</h2>
+<p>Python's <code>socket</code> module is blocking—one thread per connection limits concurrency due to thread stack memory and the GIL. Go's <code>net</code> with goroutines handles massive concurrency because goroutines are multiplexed onto few OS threads. For I/O-bound network services, Go typically outperforms Python by an order of magnitude.</p>
+
+<h2>7.8 Practical Exercises</h2>
+<ol>
+  <li><strong>TCP Chat Server:</strong> Extend the echo server to broadcast messages from one client to all connected clients.</li>
+  <li><strong>UDP Ping:</strong> Implement a UDP client/server where the client sends a packet and the server replies with a timestamp.</li>
+  <li><strong>HTTP Security Header Checker:</strong> Write a program (either language) that fetches a URL and reports which security headers (<code>Content-Security-Policy</code>, <code>Strict-Transport-Security</code>, etc.) are missing.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 7 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What is the difference between <code>SOCK_STREAM</code> and <code>SOCK_DGRAM</code>?</li>
+    <li><strong>Question 2:</strong> Why can Go spawn one goroutine per connection but Python typically cannot spawn one thread per connection at scale?</li>
+    <li><strong>Question 3:</strong> What does <code>io.Copy(conn, conn)</code> do in the Go echo server?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>SOCK_STREAM</code> is TCP (connection-oriented, reliable, byte stream). <code>SOCK_DGRAM</code> is UDP (connectionless, unreliable, datagram-based).<br>
+    <strong>2:</strong> Goroutines are ~2 KB and M:N scheduled by the Go runtime; OS threads are MB-sized and subject to Python's GIL and scheduling overhead.<br>
+    <strong>3:</strong> It reads all data from the connection and writes it back to the same connection, implementing an echo service.
+  </div>
+</div>
+</section>

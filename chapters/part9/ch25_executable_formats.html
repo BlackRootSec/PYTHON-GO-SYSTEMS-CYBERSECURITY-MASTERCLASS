@@ -1,0 +1,228 @@
+<section id="ch25">
+<h1>Chapter 25: Executable Formats — PE vs ELF</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Understand the PE (Windows) and ELF (Linux) executable formats.</li>
+    <li>Inspect executable headers with <code>dumpbin</code> / <code>readelf</code> and <code>objdump</code>.</li>
+    <li>Compare how Python and Go produce executables.</li>
+    <li>Recognize security-relevant sections (.text, .data, .rsrc, imports/exports).</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Executables are the artifacts you ship. Windows uses PE; Linux uses ELF. Knowing the format helps you debug load failures, understand what the OS loads into memory, and spot signs of tampering or embedded resources.</p>
+</div>
+
+<h2>25.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Concept</th><th>Windows — PE</th><th>Linux — ELF</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>File extension</td>
+      <td><code>.exe</code>, <code>.dll</code>, <code>.sys</code></td>
+      <td>None required (often no extension)</td>
+    </tr>
+    <tr>
+      <td>Magic bytes</td>
+      <td><code>MZ</code> (0x4D5A)</td>
+      <td><code>\x7fELF</code></td>
+    </tr>
+    <tr>
+      <td>Header inspection (PowerShell)</td>
+      <td><code>dumpbin /headers</code></td>
+      <td>N/A</td>
+    </tr>
+    <tr>
+      <td>Header inspection (Bash)</td>
+      <td>N/A</td>
+      <td><code>readelf -h</code>, <code>objdump -f</code></td>
+    </tr>
+    <tr>
+      <td>Code section</td>
+      <td><code>.text</code></td>
+      <td><code>.text</code></td>
+    </tr>
+    <tr>
+      <td>Data section</td>
+      <td><code>.data</code>, <code>.rdata</code></td>
+      <td><code>.data</code>, <code>.rodata</code></td>
+    </tr>
+    <tr>
+      <td>Resources</td>
+      <td><code>.rsrc</code> (icons, version info)</td>
+      <td>Embedded via linker or external files</td>
+    </tr>
+    <tr>
+      <td>Dynamic imports</td>
+      <tdImport Address Table (IAT)</td>
+      <td>Dynamic symbol table (.dynsym)</td>
+    </tr>
+    <tr>
+      <td>Python output</td>
+      <td><code>pyinstaller</code> → <code>.exe</code></td>
+      <td><code>pyinstaller</code> → ELF binary</td>
+    </tr>
+    <tr>
+      <td>Go output</td>
+      <td><code>go build</code> → <code>.exe</code> (PE)</td>
+      <td><code>go build</code> → ELF binary</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>25.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>inspect_exe.py</span>
+    <span>Python 3.12 — parse PE/ELF magic bytes</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+inspect_exe.py - Read and report the magic bytes of an executable.
+Works on both Windows (PowerShell) and Linux (Bash).
+"""
+import sys
+from pathlib import Path
+
+
+def inspect(path: str) -> None:
+    data = Path(path).read_bytes()
+    if len(data) < 2:
+        print("File too small to be an executable.")
+        return
+
+    magic = data[:2]
+    if magic == b"MZ":
+        print(f"{path}: PE executable (Windows) — magic: MZ")
+    elif data[:4] == b"\x7fELF":
+        print(f"{path}: ELF executable (Linux) — magic: \\x7fELF")
+    else:
+        print(f"{path}: Unknown format — magic: {magic!r}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        print("Usage: python3 inspect_exe.py <file>")
+        sys.exit(1)
+    inspect(sys.argv[1])</pre>
+</div>
+
+<h2>25.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>inspect_exe.go</span>
+    <span>Go 1.22 — parse PE/ELF magic bytes</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func inspect(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error reading %s: %v\n", path, err)
+		os.Exit(1)
+	}
+
+	if len(data) < 2 {
+		fmt.Println("File too small to be an executable.")
+		return
+	}
+
+	magic := data[:2]
+	switch {
+	case magic[0] == 'M' && magic[1] == 'Z':
+		fmt.Printf("%s: PE executable (Windows) — magic: MZ\n", path)
+	case len(data) >= 4 && data[0] == 0x7f && string(data[1:4]) == "ELF":
+		fmt.Printf("%s: ELF executable (Linux) — magic: \\x7fELF\n", path)
+	default:
+		fmt.Printf("%s: Unknown format — magic: %q\n", path, magic)
+	}
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Println("Usage: go run inspect_exe.go <file>")
+		os.Exit(1)
+	}
+	inspect(os.Args[1])
+}</pre>
+</div>
+
+<h2>25.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>python3 inspect_exe.py /bin/ls</span>
+  </div>
+  <pre>/bin/ls: ELF executable (Linux) — magic: \x7fELF</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell)</span>
+    <span>python inspect_exe.py C:\Windows\System32\notepad.exe</span>
+  </div>
+  <pre>C:\Windows\System32\notepad.exe: PE executable (Windows) — magic: MZ</pre>
+</div>
+
+<h2>25.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>Path(path).read_bytes()</code>: Reads the whole file into memory — fine for inspection of small headers.</li>
+  <li><code>data[:2]</code>: Slices the first two bytes (magic number).</li>
+  <li><code>b"\x7fELF"</code>: ELF magic — the first byte is 0x7f followed by "ELF".</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>os.ReadFile(path)</code>: Reads the entire file (Go 1.16+).</li>
+  <li><code>data[0] == 0x7f && string(data[1:4]) == "ELF"</code>: Byte comparison plus string conversion.</li>
+  <li><code>os.Exit(1)</code>: Terminates with a non-zero status on usage error.</li>
+</ul>
+
+<h2>25.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Executable Formats</div>
+  <p><strong>1. Untrusted executables:</strong> Never run a PE or ELF binary you did not build or verify — it may contain malicious code in the <code>.text</code> section.</p>
+  <p><strong>2. Embedded resources:</strong> PE <code>.rsrc</code> sections can hide payloads; ELF binaries can embed data in custom sections.</p>
+  <p><strong>3. Signed binaries:</strong> Verify digital signatures on Windows PE files (<code>sigcheck</code> or PowerShell <code>Get-AuthenticodeSignature</code>) before execution.</p>
+  <p><strong>4. Authorized testing only:</strong> Analyzing unknown binaries belongs in an isolated lab (WSL2 Kali VM), never on a production host.</p>
+</div>
+
+<h2>25.7 Performance Considerations</h2>
+<p>Reading the first few bytes is an O(1) operation. Full-file reads scale with file size — only read what you need for header inspection.</p>
+
+<h2>25.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Identify:</strong> Run <code>inspect_exe.py</code> and <code>inspect_exe.go</code> on <code>/bin/ls</code> (Kali) and <code>C:\Windows\System32\cmd.exe</code> (Windows).</li>
+  <li><strong>Inspect headers:</strong> In Bash, run <code>readelf -h /bin/ls</code>; in PowerShell, run <code>dumpbin /headers C:\Windows\System32\notepad.exe</code>.</li>
+  <li><strong>Disassemble:</strong> Run <code>objdump -d</code> on a Go-built binary and identify the <code>.text</code> section.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 25 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What are the magic bytes of a PE executable?</li>
+    <li><strong>Question 2:</strong> What are the magic bytes of an ELF executable?</li>
+    <li><strong>Question 3:</strong> Name one tool to inspect PE headers on Windows.</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>MZ</code> (0x4D5A).<br>
+    <strong>2:</strong> <code>\x7fELF</code>.<br>
+    <strong>3:</strong> <code>dumpbin /headers</code> (or <code>Get-AuthenticodeSignature</code>, <code>sigcheck</code>).
+  </div>
+</div>
+</section>

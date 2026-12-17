@@ -1,0 +1,219 @@
+<section id="ch03">
+<h1>Chapter 3: Go Installation, Modules, and First Program</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Install the Go toolchain on Windows 11 and WSL2 / Kali Linux.</li>
+    <li>Initialize a Go module and manage dependencies with <code>go mod</code>.</li>
+    <li>Understand the Go compiler, build cache, and module cache.</li>
+    <li>Write, compile, and execute a first Go program in both PowerShell and Bash.</li>
+    <li>Configure Visual Studio Code for Go development.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Go was designed by Google to solve problems of large-scale software engineering: slow compilation, unclear dependency management, and complex build systems. Go's module system produces deterministic, reproducible builds by default, and its compiler emits fast, standalone native binaries. Learning Go's toolchain is essential for building systems tools, cloud infrastructure, and high-performance network services.</p>
+</div>
+
+<h2>3.1 Installing Go</h2>
+<h3>Windows 11 — PowerShell</h3>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Install Go via winget</span>
+    <span>pwsh</span>
+  </div>
+  <pre># Check if Go is already installed
+go version
+
+# Install Go via Windows Package Manager (winget)
+winget install Golang.Go
+
+# Restart terminal or refresh PATH, then verify
+go version
+go env GOPATH GOROOT</pre>
+</div>
+
+<h3>WSL2 / Kali Linux — Bash</h3>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Install Go via apt or official tarball</span>
+    <span>bash</span>
+  </div>
+  <pre># Update package index
+sudo apt update
+
+# Install Go (version may vary by repository)
+sudo apt install -y golang-go
+
+# Verify installation
+go version
+go env GOPATH GOROOT
+
+# Optional: Install latest official Go from go.dev
+# wget https://go.dev/dl/go1.22.linux-amd64.tar.gz
+# sudo tar -C /usr/local -xzf go1.22.linux-amd64.tar.gz
+# export PATH=$PATH:/usr/local/go/bin</pre>
+</div>
+
+<h2>3.2 Go Workspace and Modules</h2>
+<p>Go uses <strong>modules</strong> as the unit of dependency management. A module is a collection of Go packages stored in a directory tree with a <code>go.mod</code> file at its root. The <code>go.mod</code> file declares the module path (import prefix) and the Go version requirement.</p>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Initialize Go module — Windows PowerShell</span>
+    <span>pwsh</span>
+  </div>
+  <pre># Create project directory
+New-Item -ItemType Directory -Force -Path "$HOME\masterclass\ch03"
+Set-Location "$HOME\masterclass\ch03"
+
+# Initialize Go module
+go mod init masterclass/ch03
+
+# View go.mod
+Get-Content go.mod</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Initialize Go module — Kali Linux / WSL2 Bash</span>
+    <span>bash</span>
+  </div>
+  <pre># Create project directory
+mkdir -p ~/masterclass/ch03 && cd ~/masterclass/ch03
+
+# Initialize Go module
+go mod init masterclass/ch03
+
+# View go.mod
+cat go.mod</pre>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Module Path Convention</div>
+  <p>The module path should be a globally unique import path, typically a URL such as <code>github.com/username/project</code> or <code>example.com/project</code>. For local learning, <code>masterclass/ch03</code> is sufficient.</p>
+</div>
+
+<h2>3.3 First Go Program: Hello World</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>main.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+// greet returns a personalized greeting string.
+func greet(name string) string {
+	return fmt.Sprintf("Hello, %s! Welcome to Go.", name)
+}
+
+func main() {
+	var userName string
+	fmt.Print("Enter your name: ")
+	fmt.Scan(&userName)
+	message := greet(userName)
+	fmt.Println(message)
+}</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Build and run — Windows PowerShell</span>
+    <span>pwsh</span>
+  </div>
+  <pre># Run directly without producing a binary
+go run main.go
+
+# Compile to a native Windows executable
+go build -o hello.exe main.go
+
+# Execute the binary
+.\hello.exe</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Build and run — Kali Linux / WSL2 Bash</span>
+    <span>bash</span>
+  </div>
+  <pre># Run directly without producing a binary
+go run main.go
+
+# Compile to a native Linux executable
+go build -o hello main.go
+
+# Execute the binary
+./hello</pre>
+</div>
+
+<h2>3.4 Line-by-Line Deconstruction</h2>
+<ul>
+  <li><code>package main</code>: Declares that this file belongs to the <code>main</code> package. A <code>main</code> package is special—it produces an executable binary rather than a reusable library.</li>
+  <li><code>import "fmt"</code>: Imports the <code>fmt</code> package from the Go standard library for formatted I/O. Unlike Python, Go requires all imports to be used, otherwise compilation fails.</li>
+  <li><code>func greet(name string) string</code>: Declares a function named <code>greet</code> taking one parameter <code>name</code> of type <code>string</code> and returning a <code>string</code>. Parameter types appear after the parameter name.</li>
+  <li><code>var userName string</code>: Declares a variable of type <code>string</code> initialized to the zero value (<code>""</code> for strings). Go initializes all variables to their zero value automatically.</li>
+  <li><code>fmt.Scan(&amp;userName)</code>: Reads space-delimited input from standard input into <code>userName</code>. The <code>&amp;</code> takes the address (pointer) of the variable.</li>
+  <li><code>message := greet(userName)</code>: The <code>:=</code> short variable declaration infers the type from the right-hand side and declares <code>message</code> in the current scope.</li>
+</ul>
+
+<h2>3.5 VS Code Configuration for Go</h2>
+<p>Install the following extensions in Visual Studio Code:</p>
+<ul>
+  <li><strong>Go</strong> (Golang) — IntelliSense, debugging, formatting, test integration.</li>
+  <li><strong>Go Outline</strong> — Symbol navigation.</li>
+</ul>
+<p>Create <code>.vscode/settings.json</code> in your project folder:</p>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>.vscode/settings.json</span>
+    <span>JSON</span>
+  </div>
+  <pre>{
+    "go.useLanguageServer": true,
+    "go.linksTool": "gopls",
+    "go.formatTool": "gofmt",
+    "go.lintTool": "golangci-lint",
+    "editor.formatOnSave": true,
+    "go.testOnSave": true
+}</pre>
+</div>
+
+<h2>3.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Go Toolchain</div>
+  <p><strong>1. Module Proxy and Checksum Database:</strong> By default, Go downloads modules from <code>proxy.golang.org</code> and verifies them against <code>sum.golang.org</code>. This provides supply-chain integrity verification. In air-gapped or classified environments, configure <code>GOPROXY=off</code> and vendor dependencies manually.</p>
+  <p><strong>2. Unused Import Compile Error:</strong> Go's compiler treats unused imports as errors. This prevents accidental inclusion of unused code that could expand the attack surface or introduce unvetted dependencies into the binary.</p>
+  <p><strong>3. Cross-Compilation Supply Chain:</strong> Because Go cross-compiles so easily (<code>GOOS=windows GOARCH=amd64 go build</code>), ensure build environments are trustworthy. A compromised build machine can inject backdoors into binaries for every target platform.</p>
+</div>
+
+<h2>3.7 Performance Considerations</h2>
+<p>Go compiles directly to machine code with no interpreter overhead. The Go compiler is also famously fast—often compiling entire programs in under a second—because it does not perform aggressive whole-program optimization by default and because dependencies are compiled once and cached.</p>
+
+<h2>3.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Module Audit:</strong> On both Windows and WSL2, run <code>go env</code> and record <code>GOPATH</code>, <code>GOROOT</code>, and <code>GOMODCACHE</code>. Explain what each directory stores.</li>
+  <li><strong>Binary Inspection:</strong> Compile <code>hello.go</code> on Windows (producing <code>hello.exe</code>) and Linux (producing <code>hello</code>). Inspect file properties with PowerShell <code>Get-FileHash</code> and Linux <code>file</code> and <code>readelf -h</code>.</li>
+  <li><strong>Dependency Vendoring:</strong> Add a third-party dependency (e.g., <code>github.com/fatih/color</code>), run <code>go mod tidy</code>, and then <code>go mod vendor</code>. Inspect the resulting <code>vendor/</code> directory.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 3 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What file declares a Go module and its dependencies?</li>
+    <li><strong>Question 2:</strong> What happens in Go if you import a package but never use it?</li>
+    <li><strong>Question 3:</strong> What is the zero value of a <code>string</code> in Go?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>go.mod</code><br>
+    <strong>2:</strong> Compilation fails with an error such as "imported and not used".<br>
+    <strong>3:</strong> <code>""</code> (empty string).
+  </div>
+</div>
+</section>

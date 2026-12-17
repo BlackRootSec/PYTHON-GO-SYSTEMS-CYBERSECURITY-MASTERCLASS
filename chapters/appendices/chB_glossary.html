@@ -1,0 +1,62 @@
+<section id="appendix-glossary">
+<h1>Appendix B: Glossary</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Purpose</div>
+  <p>Definitions of key terms used throughout the Python &amp; Go Masterclass, presented side-by-side where the two languages differ.</p>
+</div>
+
+<table class="compare">
+  <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+  <tbody>
+    <tr><td><b>AST</b></td><td>Abstract Syntax Tree — tree representation of source code structure used by compilers, linters, and metaprogramming tools.</td></tr>
+    <tr><td><b>Argon2id</b></td><td>Memory-hard key derivation function, winner of the Password Hashing Competition; used to derive encryption keys from passphrases.</td></tr>
+    <tr><td><b>AES-GCM</b></td><td>Advanced Encryption Standard in Galois/Counter Mode — authenticated encryption providing confidentiality and integrity.</td></tr>
+    <tr><td><b>bcrypt</b></td><td>Adaptive password-hashing function based on the Blowfish cipher; includes a cost factor to resist brute-force attacks.</td></tr>
+    <tr><td><b>CSP</b></td><td>Communicating Sequential Processes — concurrency model where independent processes communicate via message passing (channels); foundation of Go concurrency.</td></tr>
+    <tr><td><b>CTE</b></td><td>Common Table Expression — named temporary result set in SQL, usable within a SELECT/INSERT/UPDATE/DELETE.</td></tr>
+    <tr><td><b>Decorator</b></td><td>Python callable that wraps a function or method to extend behavior without modifying its source (syntax <code>@decorator</code>).</td></tr>
+    <tr><td><b>Docker</b></td><td>Platform for building, shipping, and running containers; images are immutable, containers are runtime instances.</td></tr>
+    <tr><td><b>ELF</b></td><td>Executable and Linkable Format — standard binary format for executables, object code, and shared libraries on Linux/Unix.</td></tr>
+    <tr><td><b>Event Loop</b></td><td>Cooperative concurrency executor (Python asyncio) that schedules coroutines and I/O callbacks on a single thread.</td></tr>
+    <tr><td><b>FFI</b></td><td>Foreign Function Interface — mechanism for calling code written in another language (Python ctypes/cffi, Go cgo).</td></tr>
+    <tr><td><b>GIL</b></td><td>Global Interpreter Lock — CPython mutex allowing only one thread to execute Python bytecode at a time; limits multi-threaded CPU parallelism.</td></tr>
+    <tr><td><b>Go module</b></td><td>Collection of Go packages versioned together, defined by <code>go.mod</code> with dependencies in <code>go.sum</code>.</td></tr>
+    <tr><td><b>Goroutine</b></td><td>Lightweight Go thread managed by the Go runtime (~2 KB initial stack, M:N scheduler multiplexed onto OS threads).</td></tr>
+    <tr><td><b>HMAC</b></td><td>Keyed-Hash Message Authentication Code — verifies both data integrity and authenticity using a shared secret key.</td></tr>
+    <tr><td><b>JWT</b></td><td>JSON Web Token — compact, URL-safe token for stateless authentication/authorization; signed (HS256) or encrypted claims.</td></tr>
+    <tr><td><b>M:N Scheduler</b></td><td>Go runtime scheduler multiplexing M goroutines onto N OS threads, with work-stealing across CPU cores.</td></tr>
+    <tr><td><b>Metaclass</b></td><td>Python class that creates classes; controls class construction, registration, and registration-time behavior.</td></tr>
+    <tr><td><b>Nonce</b></td><td>Number used once — random value combined with plaintext in authenticated encryption (AES-GCM) to ensure ciphertext uniqueness.</td></tr>
+    <tr><td><b>PE</b></td><td>Portable Executable — Windows binary format for EXE, DLL, SYS files (analogous to ELF on Linux).</td></tr>
+    <tr><td><b>pprof</b></td><td>Go profiling tool (runtime/pprof) for CPU, heap, mutex, and block profiles; inspected via <code>go tool pprof</code>.</td></tr>
+    <tr><td><b>Reflection</b></td><td>Runtime inspection of types and values (Python <code>inspect</code> module; Go <code>reflect</code> package).</td></tr>
+    <tr><td><b>Reverse Proxy</b></td><td>Server that forwards client requests to backend servers, often with load balancing, SSL termination, or caching.</td></tr>
+    <tr><td><b>Salt</b></td><td>Random data fed into key derivation/password hashing alongside the password to defeat rainbow-table attacks.</td></tr>
+    <tr><td><b>Segmented Stack</b></td><td>Go stack model (older versions) where goroutine stacks grow/shrink in segments; newer versions use contiguous growable stacks.</td></tr>
+    <tr><td><b>Zero Value</b></td><td>Go default value for a type when no initializer is given (0 for numbers, "" for strings, nil for pointers/interfaces, false for bool).</td></tr>
+    <tr><td><b>WebSocket</b></td><td>Full-duplex, message-based protocol over a single TCP connection (RFC 6455), used for real-time chat and streaming.</td></tr>
+    <tr><td><b>WSL2</b></td><td>Windows Subsystem for Linux 2 — lightweight VM running a real Linux kernel (e.g., Kali) alongside Windows 11.</td></tr>
+  </tbody>
+</table>
+
+<h2>B.1 Language-Specific Contrasts</h2>
+<table class="compare">
+  <thead><tr><th>Concept</th><th>Python</th><th>Go</th></tr></thead>
+  <tbody>
+    <tr><td>Typing</td><td>Dynamic, gradual (type hints optional)</td><td>Static, compiled, inferred (<code>:=</code>)</td></tr>
+    <tr><td>Null</td><td><code>None</code></td><td><code>nil</code> (pointers, interfaces, slices, maps, channels, funcs)</td></tr>
+    <tr><td>Missing value</td><td><code>None</code> / <code>KeyError</code></td><td>Zero value (<code>0</code>, <code>""</code>, <code>nil</code>, <code>false</code>)</td></tr>
+    <tr><td>Concurrency unit</td><td>Thread (GIL-bound), coroutine (asyncio), process</td><td>Goroutine</td></tr>
+    <tr><td>Communication</td><td>Queues, pipes, shared memory</td><td>Channels (CSP)</td></tr>
+    <tr><td>Error handling</td><td>Exceptions (<code>try/except</code>)</td><td>Explicit error returns + <code>panic/recover</code></td></tr>
+    <tr><td>Object model</td><td>Everything is an object (PyObject)</td><td>Structs, interfaces, methods on types</td></tr>
+    <tr><td>Memory</td><td>Reference counting + generational GC</td><td>Concurrent tri-color mark-sweep GC</td></tr>
+    <tr><td>Compilation</td><td>Bytecode → CPython VM</td><td>Native machine code (gc compiler, SSA IR)</td></tr>
+    <tr><td>FFI</td><td>ctypes, cffi</td><td>cgo, unsafe.Pointer</td></tr>
+    <tr><td>Packaging</td><td>pyproject.toml, setuptools, wheels, pip</td><td>go.mod, go.sum, Go modules</td></tr>
+    <tr><td>Secret comparison</td><td><code>hmac.compare_digest</code></td><td><code>crypto/subtle.ConstantTimeCompare</code></td></tr>
+    <tr><td>HTML escape</td><td><code>html.escape</code></td><td><code>html.EscapeString</code></td></tr>
+  </tbody>
+</table>
+</section>

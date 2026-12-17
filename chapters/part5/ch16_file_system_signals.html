@@ -1,0 +1,288 @@
+<section id="ch16">
+<h1>Chapter 16: File System, Signals, and Low-Level I/O — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Work with file paths cross-platform (pathlib vs path/filepath).</li>
+    <li>Handle OS signals (SIGINT, SIGTERM) in both languages.</li>
+    <li>Read file metadata (size, permissions, timestamps).</li>
+    <li>Create directories and manage file permissions.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>File system operations are the foundation of system tooling. Path handling differs between Windows (backslashes, drive letters) and Unix (forward slashes), and both languages provide abstractions to write portable code.</p>
+</div>
+
+<h2>16.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Path manipulation</td>
+      <td><code>pathlib.Path</code></td>
+      <td><code>path/filepath</code> package</td>
+    </tr>
+    <tr>
+      <td>Current directory</td>
+      <td><code>Path.cwd()</code></td>
+      <td><code>os.Getwd()</code></td>
+    </tr>
+    <tr>
+      <td>Home directory</td>
+      <td><code>Path.home()</code></td>
+      <td><code>os.UserHomeDir()</code></td>
+    </tr>
+    <tr>
+      <td>Create directory</td>
+      <td><code>Path.mkdir(parents=True, exist_ok=True)</code></td>
+      <td><code>os.MkdirAll(path, perm)</code></td>
+    </tr>
+    <tr>
+      <td>File exists check</td>
+      <code>Path.exists()</code>
+      <td><code>os.Stat(path)</code> + <code>os.IsNotExist(err)</code></td>
+    </tr>
+    <tr>
+      <td>File metadata</td>
+      <td><code>Path.stat()</code> (<code>st_size</code>, <code>st_mode</code>, <code>st_mtime</code>)</td>
+      <td><code>os.Stat()</code> (<code>Size()</code>, <code>Mode()</code>, <code>ModTime()</code>)</td>
+    </tr>
+    <tr>
+      <td>File permissions</td>
+      <td><code>os.chmod(path, mode)</code></td>
+      <td><code>os.Chmod(path, mode)</code></td>
+    </tr>
+    <tr>
+      <td>Signal handling</td>
+      <td><code>signal.signal(signal.SIGINT, handler)</code></td>
+      <td><code>os.Signal</code> channel + <code>signal.Notify</code></td>
+    </tr>
+    <tr>
+      <td>Temp file/dir</td>
+      <td><code>tempfile.NamedTemporaryFile</code> / <code>mkdtemp</code></td>
+      <td><code>os.CreateTemp</code> / <code>os.MkdirTemp</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>16.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>filesystem.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+filesystem.py - File system operations and signals in Python.
+"""
+
+import os
+import signal
+import sys
+import tempfile
+from pathlib import Path
+
+
+def show_metadata(path: Path) -> None:
+    stat = path.stat()
+    print(f"Size: {stat.st_size} bytes")
+    print(f"Modified: {stat.st_mtime}")
+    print(f"Mode: {oct(stat.st_mode)}")
+
+
+def create_structure(base: Path) -> None:
+    (base / "subdir").mkdir(parents=True, exist_ok=True)
+    (base / "subdir" / "hello.txt").write_text("hello, world", encoding="utf-8")
+
+
+def signal_handler(signum, frame):
+    print(f"\nReceived signal {signum}, exiting gracefully...")
+    sys.exit(0)
+
+
+def main() -> None:
+    base = Path(tempfile.mkdtemp(prefix="textbook_"))
+    print(f"Working in {base}")
+
+    create_structure(base)
+    show_metadata(base / "subdir" / "hello.txt")
+
+    print(f"Contents: {list(base.rglob('*'))}")
+
+    # Register signal handlers (Unix-style; Windows supports SIGINT, SIGTERM, SIGBREAK)
+    signal.signal(signal.SIGINT, signal_handler)
+    print("Running. Press Ctrl-C to send SIGINT.")
+    signal.pause() if hasattr(signal, "pause") else None
+
+    # Cleanup
+    import shutil
+    shutil.rmtree(base)
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>16.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>filesystem.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+)
+
+func showMetadata(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Size: %d bytes\n", info.Size())
+	fmt.Printf("Modified: %v\n", info.ModTime())
+	fmt.Printf("Mode: %v\n", info.Mode())
+	return nil
+}
+
+func createStructure(base string) error {
+	if err := os.MkdirAll(filepath.Join(base, "subdir"), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(base, "subdir", "hello.txt"), []byte("hello, world"), 0o644)
+}
+
+func main() {
+	base, err := os.MkdirTemp("", "textbook-*")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(base)
+	fmt.Printf("Working in %s\n", base)
+
+	if err := createStructure(base); err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+
+	if err := showMetadata(filepath.Join(base, "subdir", "hello.txt")); err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+
+	// Walk and list contents.
+	var entries []string
+	filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		entries = append(entries, path)
+		return nil
+	})
+	fmt.Printf("Contents: %v\n", entries)
+
+	// Signal handling.
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
+	fmt.Println("Running. Press Ctrl-C to exit.")
+	<-sigChan
+	fmt.Println("\nReceived signal, exiting gracefully.")
+}</pre>
+</div>
+
+<h2>16.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>python3 filesystem.py</span>
+  </div>
+  <pre>Working in /tmp/textbook_abc123
+Size: 12 bytes
+Modified: 1734398400.123456
+Mode: 0o644
+Contents: ['/tmp/textbook_abc123/subdir', '/tmp/textbook_abc123/subdir/hello.txt']
+Running. Press Ctrl-C to send SIGINT.
+^C
+Received signal 2, exiting gracefully...</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>go run filesystem.go</span>
+  </div>
+  <pre>Working in /tmp/textbook-*123
+Size: 12 bytes
+Modified: 2024-12-16 12:00:00 +0000 UTC
+Mode: -rw-r--r--
+Contents: [/tmp/textbook-*123 /tmp/textbook-*123/subdir /tmp/textbook-*123/subdir/hello.txt]
+Running. Press Ctrl-C to exit.
+^C
+Received signal, exiting gracefully.</pre>
+</div>
+
+<h2>16.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>Path(tempfile.mkdtemp(prefix="textbook_"))</code>: Creates a secure temporary directory.</li>
+  <li><code>(base / "subdir").mkdir(parents=True, exist_ok=True)</code>: <code>pathlib</code> path joining with <code>/</code> operator; <code>exist_ok=True</code> avoids errors if the directory exists.</li>
+  <li><code>signal.pause()</code>: Blocks until a signal arrives (Unix only; not available on Windows).</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>filepath.Join(base, "subdir")</code>: OS-appropriate path joining (backslash on Windows, slash on Unix).</li>
+  <li><code>defer os.RemoveAll(base)</code>: Ensures cleanup runs when main returns.</li>
+  <li><code>signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)</code>: Delivers OS signals to a Go channel.</li>
+  <li><code>&lt;-sigChan</code>: Blocks until a signal is received.</li>
+</ul>
+
+<h2>16.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: File System</div>
+  <p><strong>1. Path traversal:</strong> Sanitize user-supplied path components. Resolve and canonicalize paths (<code>Path.resolve()</code> / <code>filepath.Abs</code> + <code>filepath.EvalSymlinks</code>) before use.</p>
+  <p><strong>2. Temporary file races:</strong> Use <code>tempfile.NamedTemporaryFile</code> (Python) or <code>os.CreateTemp</code> (Go) with unique names—never hardcoded temp paths.</p>
+  <p><strong>3. Permissions:</strong> Default file permissions may be too permissive. Use <code>0o600</code> for secrets, <code>0o700</code> for private directories.</p>
+  <p><strong>4. Symlink attacks:</strong> Be cautious following symlinks in user-controlled directories—use <code>os.Lstat</code> (Go) or <code>Path.is_symlink()</code> (Python) to detect them.</p>
+</div>
+
+<h2>16.7 Performance Considerations</h2>
+<p>File system metadata calls (<code>stat</code>) are cheap but not free—cache results when iterating many files. <code>pathlib</code> is convenient but slightly slower than <code>os.path</code>; Go's <code>filepath</code> is minimal overhead.</p>
+
+<h2>16.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Directory tree walker:</strong> Recursively list all files under a directory, printing each file's size and last-modified time.</li>
+  <li><strong>Signal-aware daemon:</strong> Write a program that loops until it receives <code>SIGINT</code> or <code>SIGTERM</code>, then cleans up temp files and exits.</li>
+  <li><strong>Permission auditor:</strong> Scan a directory and report any files with world-writable permissions.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 16 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What Python module provides object-oriented path handling?</li>
+    <li><strong>Question 2:</strong> What Go package provides OS-appropriate path joining?</li>
+    <li><strong>Question 3:</strong> How does Go deliver OS signals to a program?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>pathlib</code>.<br>
+    <strong>2:</strong> <code>path/filepath</code>.<br>
+    <strong>3:</strong> Through a channel using <code>signal.Notify</code>.
+  </div>
+</div>
+</section>

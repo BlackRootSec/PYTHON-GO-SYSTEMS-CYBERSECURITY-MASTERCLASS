@@ -1,0 +1,259 @@
+<section id="ch18">
+<h1>Chapter 18: Command-Line Interface (CLI) Tools — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Parse command-line arguments in Python (argparse) and Go (flag / standard library).</li>
+    <li>Read flags, subcommands, and positional arguments in both languages.</li>
+    <li>Build a distributable CLI in both languages.</li>
+    <li>Compare deployment: Python entry points vs Go single static binary.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>CLI tools are the workhorses of system administration, automation, and security tooling. Go compiles to a single static binary with no runtime dependencies—ideal for distributing CLI tools. Python CLIs require a Python interpreter but offer faster iteration.</p>
+</div>
+
+<h2>18.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Argument parsing</td>
+      <td><code>argparse</code> (standard library)</td>
+      <td><code>flag</code> (standard library) or third-party (cobra, urfave/cli)</td>
+    </tr>
+    <tr>
+      <td>Subcommands</td>
+      <td><code>add_subparsers()</code></td>
+      <td>Separate <code>flag.FlagSet</code> per subcommand</td>
+    </tr>
+    <tr>
+      <td>Help text</td>
+      <td>Auto-generated from <code>description</code> and <code>help</code></td>
+      <td>Auto-generated from flag definitions</td>
+    </tr>
+    <tr>
+      <td>Exit codes</td>
+      <td><code>sys.exit(n)</code></td>
+      <td><code>os.Exit(n)</code> or return from main</td>
+    </tr>
+    <tr>
+      <td>Standard streams</td>
+      <td><code>sys.stdin</code>, <code>sys.stdout</code>, <code>sys.stderr</code></td>
+      <td><code>os.Stdin</code>, <code>os.Stdout</code>, <code>os.Stderr</code></td>
+    </tr>
+    <tr>
+      <td>Distribution</td>
+      <td>pip package + entry point script (needs Python)</td>
+      <td>Single static binary (go build)</td>
+    </tr>
+    <tr>
+      <td>Cross-compilation</td>
+      <td>Not applicable (interpreted)</td>
+      <td><code>GOOS</code>/<code>GOARCH</code> environment variables</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>18.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>cli_tool.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+cli_tool.py - A CLI tool with subcommands using argparse.
+"""
+
+import argparse
+import sys
+
+
+def cmd_greet(args: argparse.Namespace) -> None:
+    print(f"Hello, {args.name}!")
+
+
+def cmd_add(args: argparse.Namespace) -> None:
+    print(f"{args.a} + {args.b} = {args.a + args.b}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="cli_tool",
+        description="Example CLI tool with subcommands.",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    greet = subparsers.add_parser("greet", help="Greet someone")
+    greet.add_argument("--name", default="World")
+    greet.set_defaults(func=cmd_greet)
+
+    add = subparsers.add_parser("add", help="Add two numbers")
+    add.add_argument("a", type=int)
+    add.add_argument("b", type=int)
+    add.set_defaults(func=cmd_add)
+
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>18.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>cli_tool.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+)
+
+func cmdGreet(args []string) {
+	greetFlags := flag.NewFlagSet("greet", flag.ExitOnError)
+	name := greetFlags.String("name", "World", "Name to greet")
+	if err := greetFlags.Parse(args); err != nil {
+		os.Exit(2)
+	}
+	fmt.Printf("Hello, %s!\n", *name)
+}
+
+func cmdAdd(args []string) {
+	addFlags := flag.NewFlagSet("add", flag.ExitOnError)
+	a := addFlags.Int("a", 0, "First number")
+	b := addFlags.Int("b", 0, "Second number")
+	if err := addFlags.Parse(args); err != nil {
+		os.Exit(2)
+	}
+	fmt.Printf("%d + %d = %d\n", *a, *b, *a+*b)
+}
+
+func printUsage() {
+	fmt.Println("Usage: cli_tool <command> [arguments]")
+	fmt.Println("")
+	fmt.Println("Commands:")
+	fmt.Println("  greet  Greet someone (--name NAME)")
+	fmt.Println("  add    Add two numbers (-a A -b B)")
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		printUsage()
+		os.Exit(1)
+	}
+
+	switch os.Args[1] {
+	case "greet":
+		cmdGreet(os.Args[2:])
+	case "add":
+		cmdAdd(os.Args[2:])
+	default:
+		fmt.Printf("Unknown command: %s\n", os.Args[1])
+		printUsage()
+		os.Exit(1)
+	}
+}</pre>
+</div>
+
+<h2>18.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python cli_tool.py greet --name Alice</span>
+  </div>
+  <pre>Hello, Alice!</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python cli_tool.py add 3 7</span>
+  </div>
+  <pre>3 + 7 = 10</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run cli_tool.go greet --name Alice</span>
+  </div>
+  <pre>Hello, Alice!</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run cli_tool.go add -a 3 -b 7</span>
+  </div>
+  <pre>3 + 7 = 10</pre>
+</div>
+
+<h2>18.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>add_subparsers(dest="command", required=True)</code>: Creates subcommands; <code>required=True</code> forces the user to pick one.</li>
+  <li><code>set_defaults(func=cmd_greet)</code>: Associates a handler function with each subcommand.</li>
+  <li><code>args.func(args)</code>: Dispatches to the subcommand's handler.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>flag.NewFlagSet("greet", flag.ExitOnError)</code>: Creates an independent flag set for each subcommand.</li>
+  <li><code>greetFlags.Parse(args)</code>: Parses only the arguments after the subcommand name.</li>
+  <li><code>os.Args[1]</code>: The subcommand itself; <code>os.Args[2:]</code> are its arguments.</li>
+</ul>
+
+<h2>18.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: CLI Tools</div>
+  <p><strong>1. Argument injection:</strong> Validate all user-supplied arguments before passing them to subprocesses or file operations.</p>
+  <p><strong>2. Sensitive flags:</strong> Don't pass secrets (API keys, passwords) as command-line arguments—they appear in <code>ps</code> output and shell history. Use environment variables or config files instead.</p>
+  <p><strong>3. Path traversal:</strong> If your CLI accepts file paths, validate and canonicalize them.</p>
+  <p><strong>4. Help text leakage:</strong> Don't include internal implementation details or credentials in help strings.</p>
+</div>
+
+<h2>18.7 Performance Considerations</h2>
+<p>Python CLI startup includes interpreter startup (~50-100ms). Go binaries start instantly. For frequently-invoked tools, Go's startup advantage is significant.</p>
+
+<h2>18.8 Practical Exercises</h2>
+<ol>
+  <li><strong>File hasher:</strong> A CLI that computes SHA-256 of a file specified by path argument.</li>
+  <li><strong>Port scanner:</strong> A CLI that checks if a given port on localhost is open (authorized lab use only).</li>
+  <li><strong>Batch renamer:</strong> A CLI that renames files matching a pattern in a directory.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 18 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What Python module is used for argument parsing?</li>
+    <li><strong>Question 2:</strong> What Go package handles flag parsing?</li>
+    <li><strong>Question 3:</strong> What is the main deployment advantage of Go CLIs?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>argparse</code>.<br>
+    <strong>2:</strong> <code>flag</code>.<br>
+    <strong>3:</strong> A single static binary with no runtime dependencies.
+  </div>
+</div>
+</section>

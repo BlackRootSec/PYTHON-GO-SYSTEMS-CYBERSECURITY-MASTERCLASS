@@ -1,0 +1,234 @@
+<section id="ch02">
+<h1>Chapter 2: Python Installation, Environment Configuration, and First Program</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Install Python 3 on Windows 11 and WSL2 / Kali Linux.</li>
+    <li>Create and activate isolated virtual environments using <code>venv</code>.</li>
+    <li>Manage dependencies with <code>pip</code> and <code>requirements.txt</code>.</li>
+    <li>Configure Visual Studio Code for Python development.</li>
+    <li>Write, run, and debug a first Python program in both PowerShell and Bash.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>A consistent, reproducible development environment is the backbone of reliable software engineering. Without dependency isolation and explicit version pinning, a program that works on your machine may fail catastrophically on another's machine or in production. Virtual environments prevent dependency conflicts between projects, while pinned <code>requirements.txt</code> files make builds deterministic. These hygiene habits scale directly to production CI/CD pipelines.</p>
+</div>
+
+<h2>2.1 Installing Python</h2>
+<h3>Windows 11 — PowerShell</h3>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Install Python via winget</span>
+    <span>pwsh</span>
+  </div>
+  <pre># Check if Python is already installed
+python --version
+py --version
+
+# Install Python 3 via Windows Package Manager (winget)
+winget install Python.Python.3.12
+
+# Verify installation in a new terminal
+python --version
+pip --version</pre>
+</div>
+
+<h3>WSL2 / Kali Linux — Bash</h3>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Install Python via apt</span>
+    <span>bash</span>
+  </div>
+  <pre># Update package index
+sudo apt update
+
+# Install Python 3 and development headers
+sudo apt install -y python3 python3-venv python3-pip python3-dev
+
+# Verify installation
+python3 --version
+pip3 --version</pre>
+</div>
+
+<h2>2.2 Virtual Environments and Dependency Isolation</h2>
+<p>A <strong>virtual environment</strong> is an isolated Python installation directory containing its own Python interpreter, standard library, and site-packages directory. Installing packages inside a virtual environment prevents conflicts between different projects that require different versions of the same library.</p>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Create and activate venv — Windows PowerShell</span>
+    <span>pwsh</span>
+  </div>
+  <pre># Create project directory
+New-Item -ItemType Directory -Force -Path "$HOME\masterclass\ch02"
+Set-Location "$HOME\masterclass\ch02"
+
+# Create virtual environment named .venv
+python -m venv .venv
+
+# Activate virtual environment
+.venv\Scripts\Activate.ps1
+
+# Verify activation (prompt should now show (.venv))
+python --version
+pip --version</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Create and activate venv — Kali Linux / WSL2 Bash</span>
+    <span>bash</span>
+  </div>
+  <pre># Create project directory
+mkdir -p ~/masterclass/ch02 && cd ~/masterclass/ch02
+
+# Create virtual environment named .venv
+python3 -m venv .venv
+
+# Activate virtual environment
+source .venv/bin/activate
+
+# Verify activation (prompt should now show (.venv))
+python --version
+pip --version
+
+# Deactivate when finished
+# deactivate</pre>
+</div>
+
+<h2>2.3 Dependency Management with pip</h2>
+<p>Use <code>pip</code> to install third-party packages. Always record exact versions in a <code>requirements.txt</code> file for reproducible builds.</p>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Install packages and freeze requirements</span>
+    <span>pwsh / bash</span>
+  </div>
+  <pre># Inside activated virtual environment
+pip install requests==2.31.0
+
+# Generate pinned requirements file
+pip freeze &gt; requirements.txt
+
+# View requirements
+cat requirements.txt   # Linux/bash
+Get-Content requirements.txt  # PowerShell
+
+# Reinstall from requirements file on another machine
+pip install -r requirements.txt</pre>
+</div>
+
+<h2>2.4 First Python Program: Hello World</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>hello.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+hello.py - First Python program demonstrating variables, input, and output.
+"""
+
+def greet(name: str) -> str:
+    """Return a personalized greeting string."""
+    return f"Hello, {name}! Welcome to Python."
+
+def main() -> None:
+    # Read user input from standard input
+    user_name = input("Enter your name: ")
+    # Print greeting to standard output
+    message = greet(user_name)
+    print(message)
+
+# Standard Python entry-point idiom
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Run the program — Windows PowerShell</span>
+    <span>pwsh</span>
+  </div>
+  <pre>.\hello.py
+# Or explicitly:
+python hello.py</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Run the program — Kali Linux / WSL2 Bash</span>
+    <span>bash</span>
+  </div>
+  <pre>chmod +x hello.py
+./hello.py
+# Or:
+python3 hello.py</pre>
+</div>
+
+<h2>2.5 VS Code Configuration for Python</h2>
+<p>Install the following extensions in Visual Studio Code:</p>
+<ul>
+  <li><strong>Python</strong> (Microsoft) — IntelliSense, debugging, linting.</li>
+  <li><strong>Pylance</strong> — Fast type checking and language server.</li>
+  <li><strong>Python Debugger</strong> — Breakpoints and step-through debugging.</li>
+</ul>
+<p>Create <code>.vscode/settings.json</code> in your project folder:</p>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>.vscode/settings.json</span>
+    <span>JSON</span>
+  </div>
+  <pre>{
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+    "python.linting.enabled": true,
+    "python.linting.pylintEnabled": true,
+    "python.formatting.provider": "black",
+    "editor.formatOnSave": true
+}</pre>
+</div>
+
+<h2>2.6 Line-by-Line Deconstruction</h2>
+<ul>
+  <li><code>if __name__ == "__main__":</code>: When Python executes a script directly, it sets the special variable <code>__name__</code> to <code>"__main__"</code>. When the file is imported as a module, <code>__name__</code> is set to the module name instead. This idiom prevents <code>main()</code> from running automatically on import.</li>
+  <li><code>def greet(name: str) -&gt; str:</code>: The <code>str</code> annotations are <strong>type hints</strong>. They are not enforced at runtime by CPython but are used by static type checkers like <code>mypy</code> and IDEs.</li>
+  <li><code>f"..."</code>: An f-string (formatted string literal) introduced in Python 3.6. Expressions inside <code>{}</code> are evaluated at runtime and embedded into the string.</li>
+</ul>
+
+<h2>2.7 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Virtual Environments</div>
+  <p><strong>1. Dependency Confusion / Typosquatting:</strong> Installing packages globally increases the attack surface. A malicious package with a name similar to a popular library (e.g., <code>requets</code> instead of <code>requests</code>) can be accidentally installed. Virtual environments contain the blast radius to a single project.</p>
+  <p><strong>2. Arbitrary Code Execution in <code>setup.py</code>:</strong> Some legacy packages execute arbitrary code during installation via <code>setup.py</code>. Always review <code>pyproject.toml</code> or <code>setup.py</code> before installing untrusted packages. Prefer packages hosted on the official Python Package Index (PyPI) with verified maintainers.</p>
+  <p><strong>3. <code>requirements.txt</code> Pinning:</strong> Never use unpinned requirements (e.g., <code>requests</code> without <code>==</code>). Unpinned dependencies can silently pull in new versions with breaking changes or introduced vulnerabilities in production deployments.</p>
+</div>
+
+<h2>2.8 Performance Considerations</h2>
+<p>Creating a virtual environment copies symlinks to the Python interpreter and standard library rather than duplicating the entire installation, making environment creation fast and disk-efficient. The activation script modifies your shell's <code>PATH</code> so that <code>python</code> and <code>pip</code> resolve to the virtual environment's binaries.</p>
+
+<h2>2.9 Practical Exercises</h2>
+<ol>
+  <li><strong>Environment Audit:</strong> On both Windows and WSL2, run <code>python -m venv</code>, activate the environment, and list all installed packages with <code>pip list</code>. Compare the package list before and after activation.</li>
+  <li><strong>Requirements Reproducibility:</strong> Create a <code>requirements.txt</code> with <code>requests==2.31.0</code>. Delete your virtual environment, recreate it, and reinstall from the file. Verify the installed version matches exactly.</li>
+  <li><strong>Hello World in Both Shells:</strong> Run <code>hello.py</code> from PowerShell and from Bash. Capture screenshots or terminal output showing identical behavior across platforms.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 2 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What command creates an isolated Python virtual environment named <code>.venv</code>?</li>
+    <li><strong>Question 2:</strong> What is the purpose of <code>if __name__ == "__main__":</code>?</li>
+    <li><strong>Question 3:</strong> Why should <code>requirements.txt</code> pin exact versions using <code>==</code>?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>python -m venv .venv</code><br>
+    <strong>2:</strong> It ensures <code>main()</code> only runs when the script is executed directly, not when imported as a module.<br>
+    <strong>3:</strong> Pinning prevents silent dependency upgrades that could introduce breaking changes or security vulnerabilities.
+  </div>
+</div>
+</section>

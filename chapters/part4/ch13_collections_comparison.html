@@ -1,0 +1,242 @@
+<section id="ch13">
+<h1>Chapter 13: Collections and Data Structures — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Compare Python lists/dicts/sets with Go slices/maps.</li>
+    <li>Understand iteration patterns in both languages.</li>
+    <li>Compare sorting and searching idioms.</li>
+    <li>Write equivalent collection programs side by side.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Collections are the most-used data structures in any program. Python's built-ins are dynamic and flexible; Go's are static, explicit, and performance-oriented. Knowing both helps choose the right tool for the task.</p>
+</div>
+
+<h2>13.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Concept</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ordered sequence</td>
+      <td><code>list</code> (mutable, dynamic)</td>
+      <td><code>[]T</code> slice (mutable, dynamic)</td>
+    </tr>
+    <tr>
+      <td>Immutable sequence</td>
+      <td><code>tuple</code></td>
+      <td>Array <code>[N]T</code> (fixed size, rare)</td>
+    </tr>
+    <tr>
+      <td>Key-value map</td>
+      <td><code>dict</code></td>
+      <td><code>map[K]V</code></td>
+    </tr>
+    <tr>
+      <td>Unique values</td>
+      <td><code>set</code></td>
+      <td><code>map[T]struct{}</code></td>
+    </tr>
+    <tr>
+      <td>Iteration</td>
+      <td><code>for x in items:</code></td>
+      <td><code>for _, x := range items {</code></td>
+    </tr>
+    <tr>
+      <td>Membership test</td>
+      <td><code>x in items</code> (O(1) for set/dict)</td>
+      <td><code>_, ok := m[x]</code> (map) or manual loop (slice)</td>
+    </tr>
+    <tr>
+      <td>Add element</td>
+      <td><code>items.append(x)</code></td>
+      <td><code>items = append(items, x)</code></td>
+    </tr>
+    <tr>
+      <td>Remove element</td>
+      <td><code>items.remove(x)</code> / <code>del</code></td>
+      <td><code>append(items[:i], items[i+1:]...)</code></td>
+    </tr>
+    <tr>
+      <td>Sort</td>
+      <td><code>items.sort()</code> / <code>sorted(items)</code></td>
+      <td><code>sort.Slice(items, ...)</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>13.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>collections.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+collections.py - Python lists, dicts, sets.
+"""
+
+def word_frequency(text: str) -> dict[str, int]:
+    words = text.lower().split()
+    freq: dict[str, int] = {}
+    for w in words:
+        freq[w] = freq.get(w, 0) + 1
+    return freq
+
+def unique_words(text: str) -> set[str]:
+    return set(text.lower().split())
+
+def top_n(freq: dict[str, int], n: int) -> list[tuple[str, int]]:
+    return sorted(freq.items(), key=lambda item: item[1], reverse=True)[:n]
+
+if __name__ == "__main__":
+    text = "the quick brown fox jumps over the lazy dog the dog"
+    freq = word_frequency(text)
+    print("Frequency:", freq)
+    print("Unique:", unique_words(text))
+    print("Top 3:", top_n(freq, 3))</pre>
+</div>
+
+<h2>13.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>collections.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"sort"
+	"strings"
+)
+
+func wordFrequency(text string) map[string]int {
+	words := strings.Fields(strings.ToLower(text))
+	freq := make(map[string]int)
+	for _, w := range words {
+		freq[w]++
+	}
+	return freq
+}
+
+func uniqueWords(text string) map[string]struct{} {
+	words := strings.Fields(strings.ToLower(text))
+	seen := make(map[string]struct{})
+	for _, w := range words {
+		seen[w] = struct{}{}
+	}
+	return seen
+}
+
+type kv struct {
+	Key   string
+	Value int
+}
+
+func topN(freq map[string]int, n int) []kv {
+	var items []kv
+	for k, v := range freq {
+		items = append(items, kv{k, v})
+	}
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].Value > items[j].Value
+	})
+	if len(items) > n {
+		items = items[:n]
+	}
+	return items
+}
+
+func main() {
+	text := "the quick brown fox jumps over the lazy dog the dog"
+	freq := wordFrequency(text)
+	fmt.Println("Frequency:", freq)
+
+	unique := uniqueWords(text)
+	fmt.Println("Unique count:", len(unique))
+
+	top := topN(freq, 3)
+	fmt.Println("Top 3:", top)
+}</pre>
+</div>
+
+<h2>13.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python collections.py</span>
+  </div>
+  <pre>Frequency: {'the': 2, 'quick': 1, 'brown': 1, 'fox': 1, 'jumps': 1, 'over': 1, 'lazy': 1, 'dog': 2}
+Unique: {'the', 'quick', 'brown', 'fox', 'jumps', 'over', 'lazy', 'dog'}
+Top 3: [('the', 2), ('dog', 2), ('quick', 1)]</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run collections.go</span>
+  </div>
+  <pre>Frequency: map[the:2 quick:1 brown:1 fox:1 jumps:1 over:1 lazy:1 dog:2]
+Unique count: 8
+Top 3: [{the 2} {dog 2} {quick 1}]</pre>
+</div>
+
+<h2>13.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>freq.get(w, 0) + 1</code>: Returns 0 for missing keys—idiomatic counting without <code>if</code> checks.</li>
+  <li><code>set(text.lower().split())</code>: Set constructor deduplicates automatically.</li>
+  <li><code>sorted(freq.items(), key=lambda item: item[1], reverse=True)</code>: Sort by value descending.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>make(map[string]int)</code>: Maps must be initialized before writing.</li>
+  <li><code>freq[w]++</code>: Increments a missing key to 1 (zero value + 1)—no explicit check needed.</li>
+  <li><code>map[string]struct{}</code>: The idiomatic Go set—<code>struct{}</code> occupies zero bytes.</li>
+  <li><code>sort.Slice(items, func(i, j int) bool {...})</code>: Sort with a custom comparison function.</li>
+  <li><code>items[:n]</code>: Slices the result to the top N elements.</li>
+</ul>
+
+<h2>13.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Collections</div>
+  <p><strong>1. Hash collision DoS:</strong> Python dicts and Go maps use hash tables; adversarial input can cause hash collisions and degrade performance to O(n). Use randomized hash seeds where available.</p>
+  <p><strong>2. Map iteration order:</strong> Go randomizes map iteration order—never rely on it for security-sensitive decisions.</p>
+  <p><strong>3. Slice deletion leaves holes:</strong> <code>append(items[:i], items[i+1:]...)</code> does not zero the last element—sensitive data may linger in memory.</p>
+  <p><strong>4. Unbounded growth:</strong> <code>append</code> can grow slices indefinitely—validate input sizes to prevent memory exhaustion.</p>
+</div>
+
+<h2>13.7 Performance Considerations</h2>
+<p>Python dict/set lookups are O(1) average; list <code>in</code> is O(n). Go map lookups are O(1); slice linear search is O(n). Prefer maps/sets for membership tests. Go's <code>sort.Slice</code> is O(n log n).</p>
+
+<h2>13.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Anagram Checker:</strong> Determine whether two strings are anagrams using a frequency map in both languages.</li>
+  <li><strong>Duplicate Finder:</strong> Find duplicate values in a list/slice using a set/map.</li>
+  <li><strong>Intersection:</strong> Compute the intersection of two collections in both languages.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 13 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What is Go's idiomatic set type?</li>
+    <li><strong>Question 2:</strong> What does <code>freq.get(w, 0)</code return for a missing key in Python?</li>
+    <li><strong>Question 3:</strong> Is Go map iteration order deterministic?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>map[T]struct{}</code>—zero-sized value type.<br>
+    <strong>2:</strong> <code>0</code> (the default value).<br>
+    <strong>3:</strong> No—Go randomizes map iteration order.
+  </div>
+</div>
+</section>

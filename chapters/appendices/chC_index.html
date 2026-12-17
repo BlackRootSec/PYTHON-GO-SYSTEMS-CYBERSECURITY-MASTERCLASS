@@ -1,0 +1,89 @@
+<section id="appendix-index">
+<h1>Appendix C: Index</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Purpose</div>
+  <p>Alphabetical index of key concepts, commands, and functions referenced across the textbook, with chapter locators.</p>
+</div>
+
+<h2>C.1 Index Entries</h2>
+<table class="compare">
+  <thead><tr><th>Term</th><th>Chapters</th></tr></thead>
+  <tbody>
+    <tr><td>Argon2id</td><td>34, 35, P17</td></tr>
+    <tr><td>AES-GCM</td><td>34, P17</td></tr>
+    <tr><td>bcrypt</td><td>28, 29, P18</td></tr>
+    <tr><td>CSV-to-JSON converter</td><td>P06</td></tr>
+    <tr><td>cgo</td><td>34</td></tr>
+    <tr><td>Channels (Go)</td><td>33, P09, P12, P21</td></tr>
+    <tr><td>Comparison: Python vs Go</td><td>04, 05, 12, 13, 14</td></tr>
+    <tr><td>Concurrency: asyncio vs goroutines</td><td>33</td></tr>
+    <tr><td>Docker container manager</td><td>P20</td></tr>
+    <tr><td>Encrypted file vault</td><td>P17</td></tr>
+    <tr><td>FFI / ctypes</td><td>34</td></tr>
+    <tr><td>File sync / backup utility</td><td>P16</td></tr>
+    <tr><td>GIL</td><td>03, 33</td></tr>
+    <tr><td>Go modules</td><td>03, 10, 11</td></tr>
+    <tr><td>Hash &amp; integrity verifier</td><td>P02</td></tr>
+    <tr><td>HTTP health checker</td><td>P07</td></tr>
+    <tr><td>JWT authentication service</td><td>P18</td></tr>
+    <tr><td>Log aggregation collector</td><td>P22</td></tr>
+    <tr><td>Log file search &amp; filter</td><td>P04</td></tr>
+    <tr><td>Memory management &amp; profiling</td><td>35</td></tr>
+    <tr><td>Message-bus producer/consumer</td><td>P23</td></tr>
+    <tr><td>Metaprogramming &amp; reflection</td><td>32</td></tr>
+    <tr><td>Multi-threaded port scanner</td><td>P09</td></tr>
+    <tr><td>Password generator &amp; entropy checker</td><td>P05</td></tr>
+    <tr><td>PDF report generator</td><td>P14</td></tr>
+    <tr><td>Reverse proxy / load balancer</td><td>P19</td></tr>
+    <tr><td>REST API server</td><td>P10</td></tr>
+    <tr><td>SQLite CRUD application</td><td>P11</td></tr>
+    <tr><td>SSH configuration auditor</td><td>P13</td></tr>
+    <tr><td>SMTP email notifier</td><td>P15</td></tr>
+    <tr><td>TCP port ping</td><td>P08</td></tr>
+    <tr><td>Directory tree &amp; file auditor</td><td>P03</td></tr>
+    <tr><td>Distributed chat server</td><td>P21</td></tr>
+    <tr><td>Universal CLI calculator</td><td>P01</td></tr>
+    <tr><td>Vulnerability scan report aggregator</td><td>P24</td></tr>
+    <tr><td>Background job queue</td><td>P12</td></tr>
+    <tr><td>Worker pools</td><td>33, P09, P12</td></tr>
+  </tbody>
+</table>
+
+<h2>C.2 Command Quick Reference</h2>
+<table class="compare">
+  <thead><tr><th>Task</th><th>PowerShell (Windows 11)</th><th>Bash (WSL2 Kali)</th></tr></thead>
+  <tbody>
+    <tr><td>Run Python script</td><td><code>python script.py</code></td><td><code>python3 script.py</code></td></tr>
+    <tr><td>Run Go program</td><td><code>go run program.go</code></td><td><code>go run program.go</code></td></tr>
+    <tr><td>Build Go binary</td><td><code>go build -o program.exe program.go</code></td><td><code>go build -o program program.go</code></td></tr>
+    <tr><td>Cross-compile Go (Linux)</td><td><code>$env:GOOS="linux"; $env:GOARCH="amd64"; go build -o program program.go</code></td><td><code>GOOS=linux GOARCH=amd64 go build -o program program.go</code></td></tr>
+    <tr><td>Create Python venv</td><td><code>python -m venv venv</code></td><td><code>python3 -m venv venv</code></td></tr>
+    <tr><td>Activate venv</td><td><code>venv\Scripts\Activate.ps1</code></td><td><code>source venv/bin/activate</code></td></tr>
+    <tr><td>Install Python package</td><td><code>pip install package</code></td><td><code>pip3 install package</code></td></tr>
+    <tr><td>Go module init</td><td><code>go mod init module</code></td><td><code>go mod init module</code></td></tr>
+    <tr><td>Go tidy</td><td><code>go mod tidy</code></td><td><code>go mod tidy</code></td></tr>
+    <tr><td>List directory</td><td><code>Get-ChildItem</code> / <code>ls</code></td><td><code>ls -la</code></td></tr>
+    <tr><td>Copy file</td><td><code>Copy-Item src dst</code></td><td><code>cp src dst</code></td></tr>
+    <tr><td>Remove file</td><td><code>Remove-Item file</code></td><td><code>rm file</code></td></tr>
+    <tr><td>Current directory</td><td><code>Get-Location</code> / <code>pwd</code></td><td><code>pwd</code></td></tr>
+    <tr><td>View running processes</td><td><code>Get-Process</code></td><td><code>ps aux</code></td></tr>
+    <tr><td>Network ports</td><td><code>Get-NetTCPConnection</code></td><td><code>ss -tlnp</code> / <code>netstat -tlnp</code></td></tr>
+    <tr><td>Superuser</td><td>(run Terminal as Administrator)</td><td><code>sudo command</code></td></tr>
+  </tbody>
+</table>
+
+<h2>C.3 Ethical Security Checklist</h2>
+<ul>
+  <li>[ ] Written authorization obtained from system owner</li>
+  <li>[ ] Scope defined (in-scope / out-of-scope hosts, timing, data handling)</li>
+  <li>[ ] Testing limited to isolated lab systems you own</li>
+  <li>[ ] No certificate verification disabled (<code>verify=False</code>, <code>InsecureSkipVerify</code> forbidden)</li>
+  <li>[ ] Only self-compiled libraries loaded via FFI (ctypes/cgo)</li>
+  <li>[ ] Secrets compared with constant-time functions (<code>hmac.compare_digest</code> / <code>ConstantTimeCompare</code>)</li>
+  <li>[ ] Output encoded before rendering (<code>html.escape</code> / <code>html.EscapeString</code>)</li>
+  <li>[ ] Private vulnerability report prepared (owner, findings, reproduction, remediation)</li>
+  <li><!----> 90-day remediation window offered</li>
+  <li>[ ] Retest scheduled to verify fixes</li>
+</ul>
+</section>

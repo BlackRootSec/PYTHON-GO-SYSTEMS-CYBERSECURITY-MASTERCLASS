@@ -1,0 +1,222 @@
+<section id="ch23">
+<h1>Chapter 23: Version Control with Git — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Initialize a Git repository and make commits in both PowerShell and Bash.</li>
+    <li>Work with branches, merging, and remote repositories.</li>
+    <li>Use <code>.gitignore</code> for Python and Go projects.</li>
+    <li>Understand commit hygiene: atomic commits, meaningful messages.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Version control is the backbone of professional software development. Git tracks changes, enables collaboration, and provides a safety net for experimentation. Python and Go projects have different <code>.gitignore</code> needs (venv vs go.sum/binaries).</p>
+</div>
+
+<h2>23.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>PowerShell (Windows)</th><th>Bash (WSL2 Kali)</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Initialize repo</td>
+      <td><code>git init</code></td>
+      <td><code>git init</code></td>
+    </tr>
+    <tr>
+      <td>Stage all changes</td>
+      <td><code>git add .</code></td>
+      <td><code>git add .</code></td>
+    </tr>
+    <tr>
+      <td>Commit</td>
+      <td><code>git commit -m "message"</code></td>
+      <td><code>git commit -m "message"</code></td>
+    </tr>
+    <tr>
+      <td>Check status</td>
+      <td><code>git status</code></td>
+      <td><code>git status</code></td>
+    </tr>
+    <tr>
+      <td>View log</td>
+      <td><code>git log --oneline</code></td>
+      <td><code>git log --oneline</code></td>
+    </tr>
+    <tr>
+      <td>Create branch</td>
+      <td><code>git branch feature-x</code></td>
+      <td><code>git branch feature-x</code></td>
+    </tr>
+    <tr>
+      <td>Switch branch</td>
+      <td><code>git checkout feature-x</code></td>
+      <td><code>git checkout feature-x</code></td>
+    </tr>
+    <tr>
+      <td>Merge</td>
+      <td><code>git merge feature-x</code></td>
+      <td><code>git merge feature-x</code></td>
+    </tr>
+    <tr>
+      <td>Push to remote</td>
+      <td><code>git push origin main</code></td>
+      <td><code>git push origin main</code></td>
+    </tr>
+    <tr>
+      <td>Clone</td>
+      <td><code>git clone &lt;url&gt;</code></td>
+      <td><code>git clone &lt;url&gt;</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>23.2 Python Project Setup</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-text">
+    <span>.gitignore (Python)</span>
+    <span>Project root</span>
+  </div>
+  <pre># Byte-compiled
+__pycache__/
+*.py[c]
+*.pyc
+
+# Virtual environments
+venv/
+.env
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (Bash)</span>
+    <span>Initialize Python project repo</span>
+  </div>
+  <pre>git init
+python3 -m venv venv
+echo "venv/" &gt; .gitignore
+git add .
+git commit -m "Initial Python project setup"</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell)</span>
+    <span>Initialize Python project repo</span>
+  </div>
+  <pre>git init
+python -m venv venv
+Add-Content -Path .gitignore -Value "venv/"
+git add .
+git commit -m "Initial Python project setup"</pre>
+</div>
+
+<h2>23.3 Go Project Setup</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-text">
+    <span>.gitignore (Go)</span>
+    <span>Project root</span>
+  </div>
+  <pre># Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Go workspace
+bin/
+vendor/
+
+# Build output
+test.bin
+
+# OS
+.DS_Store
+Thumbs.db</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (Bash)</span>
+    <span>Initialize Go project repo</span>
+  </div>
+  <pre>git init
+go mod init example.com/myproject
+echo "bin/" &gt; .gitignore
+git add .
+git commit -m "Initial Go project setup"</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell)</span>
+    <span>Initialize Go project repo</span>
+  </div>
+  <pre>git init
+go mod init example.com/myproject
+Add-Content -Path .gitignore -Value "bin/"
+git add .
+git commit -m "Initial Go project setup"</pre>
+</div>
+
+<h2>23.4 Line-by-Line Deconstruction</h2>
+<ul>
+  <li><code>git init</code>: Creates a new local repository in the current directory.</li>
+  <li><code>git add .</code>: Stages all new and modified files for the next commit.</li>
+  <li><code>git commit -m "..."</code>: Records staged changes with a descriptive message.</li>
+  <li><code>git branch &lt;name&gt;</code>: Creates a new branch for isolated work.</li>
+  <li><code>git merge &lt;branch&gt;</code>: Integrates another branch's changes into the current branch.</li>
+  <li><code>git push origin main</code>: Uploads local commits to the remote named "origin".</li>
+</ul>
+
+<h2>23.5 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Version Control</div>
+  <p><strong>1. Secrets in Git:</strong> Never commit passwords, API keys, or private keys. If accidentally committed, rotate them immediately—<code>git rm</code> does not erase history.</p>
+  <p><strong>2. Repository visibility:</strong> Public repositories expose your code to the world—confirm visibility before pushing sensitive projects.</p>
+  <p><strong>3. Commit signing:</strong> Use GPG commit signing (<code>git commit -S</code>) to cryptographically attest authorship.</p>
+  <p><strong>4. Branch protection:</strong> Protect default branches (main/master) with required reviews and status checks on GitHub/GitLab.</p>
+</div>
+
+<h2>23.6 Performance Considerations</h2>
+<p>Git handles large histories well, but large binary files (artifacts, datasets) bloat the repository. Use Git LFS (<code>git lfs</code>) for binaries, and keep <code>.gitignore</code> current to avoid staging build outputs.</p>
+
+<h2>23.7 Practical Exercises</h2>
+<ol>
+  <li><strong>Init and commit:</strong> Create a folder, run <code>git init</code>, add a file, and commit in both PowerShell and Bash.</li>
+  <li><strong>Branch workflow:</strong> Create a feature branch, make a change, merge it to main, and delete the feature branch.</li>
+  <li><strong>.gitignore:</strong> Create <code>.gitignore</code> files for both a Python and a Go project; verify build outputs are excluded.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 23 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What command initializes a new Git repository?</li>
+    <li><strong>Question 2:</strong> What is the difference between <code>git add</code> and <code>git commit</code>?</li>
+    <li><strong>Question 3:</strong> Why should you not commit a <code>venv/</code> or <code>bin/</code> directory?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>git init</code>.<br>
+    <strong>2:</strong> <code>git add</code> stages changes; <code>git commit</code> records them permanently.<br>
+    <strong>3:</strong> They are build outputs / dependencies that can be regenerated; committing them bloats the repository.
+  </div>
+</div>
+</section>

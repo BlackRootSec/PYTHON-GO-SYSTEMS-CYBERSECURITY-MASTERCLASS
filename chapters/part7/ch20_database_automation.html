@@ -1,0 +1,312 @@
+<section id="ch20">
+<h1>Chapter 20: Database Access and Automation — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Connect to SQLite in Python (sqlite3) and Go (database/sql + modernc.org/sqlite or mattn/go-sqlite3).</li>
+    <li>Execute parameterized queries to prevent SQL injection.</li>
+    <li>Read and write rows in both languages.</li>
+    <li>Automate a repetitive task (file processing) in both languages.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Nearly every application stores data. Parameterized queries are the primary defense against SQL injection—one of the most critical web vulnerabilities. Automation scripts reduce operational toil and are common in security tooling.</p>
+</div>
+
+<h2>20.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SQLite driver</td>
+      <td><code>sqlite3</code> (standard library)</td>
+      <td><code>database/sql</code> + <code>modernc.org/sqlite</code> (pure Go) or <code>mattn/go-sqlite3</code> (CGO)</td>
+    </tr>
+    <tr>
+      <td>Connection</td>
+      <td><code>sqlite3.connect(path)</code></td>
+      <td><code>sql.Open("sqlite", path)</code></td>
+    </tr>
+    <tr>
+      <td>Parameterized query</td>
+      <code>cursor.execute("INSERT ... VALUES (?, ?)", (a, b))</code>
+      <td><code>db.Exec("INSERT ... VALUES (?, ?)", a, b)</code></td>
+    </tr>
+    <tr>
+      <td>Read rows</td>
+      <td><code>cursor.fetchall()</code> / <code>fetchone()</code></td>
+      <td><code>rows.Next()</code> + <code>rows.Scan(&amp;v)</code></td>
+    </tr>
+    <tr>
+      <td>Context manager</td>
+      <td><code>with conn:</code> (auto-commit/rollback)</td>
+      <td><code>defer db.Close()</code> / <code>defer rows.Close()</code></td>
+    </tr>
+    <tr>
+      <td>Placeholder style</td>
+      <td><code>?</code> (SQLite) / <code>%s</code> (psycopg2)</td>
+      <td><code>?</code> (SQLite) / driver-dependent ($1, etc.)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>20.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>database.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+database.py - SQLite access and a simple automation task.
+"""
+
+import sqlite3
+from pathlib import Path
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            done INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+    conn.commit()
+
+
+def add_task(conn: sqlite3.Connection, title: str) -> int:
+    cursor = conn.execute("INSERT INTO tasks (title, done) VALUES (?, 0)", (title,))
+    conn.commit()
+    return cursor.lastrowid
+
+
+def list_tasks(conn: sqlite3.Connection) -> list[tuple]:
+    return conn.execute("SELECT id, title, done FROM tasks").fetchall()
+
+
+def automate_file_processing(directory: Path) -> None:
+    """Automation example: list all .txt files in a directory."""
+    for path in directory.glob("*.txt"):
+        print(f"Found text file: {path.name}")
+
+
+def main() -> None:
+    db_path = Path("tasks.db")
+    conn = sqlite3.connect(db_path)
+    try:
+        init_db(conn)
+        add_task(conn, "Learn Python")
+        add_task(conn, "Learn Go")
+        print("Tasks:")
+        for row in list_tasks(conn):
+            print(f"  {row[0]}. {row[1]} (done={row[2]})")
+    finally:
+        conn.close()
+
+    automate_file_processing(Path("."))
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>20.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>database.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite" // pure Go SQLite driver
+)
+
+type Task struct {
+	ID   int
+	Title string
+	Done  bool
+}
+
+func initDB(db *sql.DB) error {
+	_, err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS tasks (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			title TEXT NOT NULL,
+			done INTEGER NOT NULL DEFAULT 0
+		)
+	`)
+	return err
+}
+
+func addTask(db *sql.DB, title string) (int64, error) {
+	result, err := db.Exec("INSERT INTO tasks (title, done) VALUES (?, 0)", title)
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
+}
+
+func listTasks(db *sql.DB) ([]Task, error) {
+	rows, err := db.Query("SELECT id, title, done FROM tasks")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tasks []Task
+	for rows.Next() {
+		var t Task
+		var done int
+		if err := rows.Scan(&t.ID, &t.Title, &done); err != nil {
+			return nil, err
+		}
+		t.Done = done == 1
+		tasks = append(tasks, t)
+	}
+	return tasks, rows.Err()
+}
+
+func automateFileProcessing(directory string) error {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".txt" {
+			fmt.Printf("Found text file: %s\n", entry.Name())
+		}
+	}
+	return nil
+}
+
+func main() {
+	db, err := sql.Open("sqlite", "tasks.db")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	if err := initDB(db); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := addTask(db, "Learn Python"); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := addTask(db, "Learn Go"); err != nil {
+		log.Fatal(err)
+	}
+
+	tasks, err := listTasks(db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("Tasks:")
+	for _, t := range tasks {
+		done := 0
+		if t.Done {
+			done = 1
+		}
+		fmt.Printf("  %d. %s (done=%d)\n", t.ID, t.Title, done)
+	}
+
+	if err := automateFileProcessing("."); err != nil {
+		log.Fatal(err)
+	}
+}</pre>
+</div>
+
+<div class="callout callout-warning">
+  <div class="callout-title">Go SQLite driver note</div>
+  <p>The example uses <code>modernc.org/sqlite</code>, a pure-Go driver that requires no CGO or gcc. Install with: <code>go get modernc.org/sqlite</code>. On Windows, CGO-based drivers like <code>mattn/go-sqlite3</code> require MinGW/w64-gcc, which complicates installation.</p>
+</div>
+
+<h2>20.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>python3 database.py</span>
+  </div>
+  <pre>Tasks:
+  1. Learn Python (done=0)
+  2. Learn Go (done=0)</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>go run database.go</span>
+  </div>
+  <pre>Tasks:
+  1. Learn Python (done=0)
+  2. Learn Go (done=0)</pre>
+</div>
+
+<h2>20.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>conn.execute("... VALUES (?, 0)", (title,))</code>: Parameterized query—the <code>?</code> placeholder prevents SQL injection.</li>
+  <li><code>cursor.lastrowid</code>: Returns the auto-generated ID of the inserted row.</li>
+  <li><code>conn.commit()</code>: Commits the transaction; without it, changes are rolled back on close.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>db.Exec("... VALUES (?, 0)", title)</code>: Parameterized query with the <code>database/sql</code> interface.</li>
+  <li><code>rows.Scan(&amp;t.ID, &amp;t.Title, &amp;done)</code>: Scans a row's columns into Go variables.</li>
+  <li><code>defer rows.Close()</code>: Releases the database connection back to the pool.</li>
+  <li><code>_ "modernc.org/sqlite"</code>: Blank import registers the driver with <code>database/sql</code>.</li>
+</ul>
+
+<h2>20.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Database and Automation</div>
+  <p><strong>1. SQL injection:</strong> Never concatenate user input into SQL strings. Always use parameterized queries (<code>?</code> placeholders) in both languages.</p>
+  <p><strong>2. Database file permissions:</strong> SQLite files inherit the process's umask—restrict permissions on files containing sensitive data.</p>
+  <p><strong>3. Directory traversal in automation:</strong> When processing files from user-supplied directories, validate paths and avoid following symlinks outside the intended tree.</p>
+  <p><strong>4. Connection leaks:</strong> Always close database connections and rows (<code>defer db.Close()</code>, <code>defer rows.Close()</code> in Go).</p>
+</div>
+
+<h2>20.7 Performance Considerations</h2>
+<p>Python's <code>sqlite3</code> is a C extension and fast. Go's <code>database/sql</code> uses connection pooling—<code>db.SetMaxOpenConns</code> and <code>SetMaxIdleConns</code> tune it. For SQLite (single-file), writes are serialized by the database engine itself.</p>
+
+<h2>20.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Task manager CLI:</strong> A command-line task manager with add/list/delete operations backed by SQLite.</li>
+  <li><strong>Log parser:</strong> Read a log file, extract entries matching a pattern, and store results in SQLite.</li>
+  <li><strong>Backup automator:</strong> Copy files from a source directory to a backup directory with timestamped filenames.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 20 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What is the primary defense against SQL injection?</li>
+    <li><strong>Question 2:</strong> What Go package provides the generic database interface?</li>
+    <li><strong>Question 3:</strong> What does <code>defer rows.Close()</code> do in Go?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> Parameterized queries (never concatenate user input into SQL).<br>
+    <strong>2:</strong> <code>database/sql</code>.<br>
+    <strong>3:</strong> Ensures the rows are closed when the function returns, releasing the connection.
+  </div>
+</div>
+</section>

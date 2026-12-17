@@ -1,0 +1,198 @@
+<section id="ch10">
+<h1>Chapter 10: Go Slices, Maps, Pointers, and Structs</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Understand Go slices: dynamic, flexible views over arrays.</li>
+    <li>Use maps for key-value lookups.</li>
+    <li>Work with pointers and understand Go's pass-by-value semantics.</li>
+    <li>Define structs and methods with value vs pointer receivers.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Go's memory model is explicit: everything is passed by value, slices are descriptors (ptr, len, cap), and pointers control mutation. Understanding these avoids subtle bugs with shared underlying arrays and unintended copies.</p>
+</div>
+
+<h2>10.1 Slices</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>slices.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+func main() {
+	// Slice literal
+	numbers := []int{1, 2, 3, 4, 5}
+
+	// Slicing: creates a new slice header sharing the same underlying array
+	sub := numbers[1:4] // [2, 3, 4]
+
+	// append may or may not copy the underlying array
+	numbers = append(numbers, 6)
+
+	fmt.Println("numbers:", numbers)
+	fmt.Println("sub:", sub)
+
+	// make with length and capacity
+	s := make([]int, 3, 5)
+	fmt.Printf("len=%d cap=%d\n", len(s), cap(s))
+}</pre>
+</div>
+
+<h2>10.2 Maps</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>maps.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+func main() {
+	ages := map[string]int{"Alice": 30, "Bob": 25}
+
+	// Lookup with comma-ok idiom
+	age, ok := ages["Alice"]
+	if ok {
+		fmt.Printf("Alice is %d\n", age)
+	}
+
+	// Delete
+	delete(ages, "Bob")
+
+	// Zero value of a map is nil; writing to a nil map panics
+	var nilMap map[string]int
+	// nilMap["x"] = 1 // panic: assignment to entry in nil map
+
+	_ = nilMap
+	fmt.Println(ages)
+}</pre>
+</div>
+
+<h2>10.3 Pointers and Structs</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>pointers.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+type Account struct {
+	Owner   string
+	Balance float64
+}
+
+// Value receiver: operates on a copy
+func (a Account) DepositValue(amount float64) {
+	a.Balance += amount
+	fmt.Printf("inside DepositValue: %v\n", a)
+}
+
+// Pointer receiver: operates on the original
+func (a *Account) DepositPointer(amount float64) {
+	a.Balance += amount
+	fmt.Printf("inside DepositPointer: %v\n", a)
+}
+
+func main() {
+	acct := Account{Owner: "Alice", Balance: 100}
+	acct.DepositValue(50)
+	fmt.Printf("after DepositValue: %v\n", acct) // unchanged
+
+	acct.DepositPointer(50)
+	fmt.Printf("after DepositPointer: %v\n", acct) // changed
+
+	// Pointer to struct
+	ptr := &acct
+	fmt.Println(ptr.Owner) // automatic dereference
+}</pre>
+</div>
+
+<h2>10.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run slices.go</span>
+  </div>
+  <pre>numbers: [1 2 3 4 5 6]
+sub: [2 3 4]
+len=3 cap=5</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run maps.go</span>
+  </div>
+  <pre>Alice is 30
+map[Alice:30]</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run pointers.go</span>
+  </div>
+  <pre>inside DepositValue: {Alice 150}
+after DepositValue: {Alice 100}
+inside DepositPointer: {Alice 150}
+after DepositPointer: {Alice 200}
+Alice</pre>
+</div>
+
+<h2>10.5 Line-by-Line Deconstruction</h2>
+<ul>
+  <li><code>numbers[1:4]</code>: Creates a slice header sharing the same underlying array—modifying <code>sub</code> may affect <code>numbers</code> if capacity allows.</li>
+  <li><code>age, ok := ages["Alice"]</code>: The comma-ok idiom distinguishes "key missing" from "key maps to zero value."</li>
+  <li><code>make([]int, 3, 5)</code>: Allocates a slice with length 3 and capacity 5—room to grow without reallocation.</li>
+  <li><code>func (a Account) DepositValue(...)</code>: Value receiver—changes are local to the copy.</li>
+  <li><code>func (a *Account) DepositPointer(...)</code>: Pointer receiver—changes mutate the original.</li>
+  <li><code>ptr.Owner</code>: Go automatically dereferences pointers when accessing fields.</li>
+</ul>
+
+<h2>10.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Slices, Maps, Pointers</div>
+  <p><strong>1. Slice aliasing:</strong> Appending to a slice that shares an underlying array with another slice can silently overwrite data—security-relevant when processing buffers.</p>
+  <p><strong>2. Nil map writes panic:</strong> Writing to a nil map causes a runtime panic—initialize maps with <code>make</code> before use.</p>
+  <p><strong>3. Pointer receiver mutation:</strong> Methods with pointer receivers mutate the caller's value—be aware when passing structs to concurrent goroutines.</p>
+  <p><strong>4. Slice bounds:</strong> Slicing beyond capacity panics—validate indices before slicing user-controlled data.</p>
+</div>
+
+<h2>10.7 Performance Considerations</h2>
+<p>Pre-allocate slices with <code>make</code> when you know the final size to avoid repeated reallocations. Map lookups are O(1) average. Pointer receivers avoid copying large structs but introduce mutation semantics.</p>
+
+<h2>10.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Word Frequency with Map:</strong> Read a text file and count words using a <code>map[string]int</code>.</li>
+  <li><strong>Integer Set with Map:</strong> Implement a set of integers using <code>map[int]struct{}</code> (zero-sized value for memory efficiency).</li>
+  <li><strong>Bank Account with Pointer Receiver:</strong> Implement deposit/withdraw with pointer receivers and test mutation behavior.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 10 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What is the difference between <code>len</code> and <code>cap</code> of a slice?</li>
+    <li><strong>Question 2:</strong> What does the comma-ok idiom <code>v, ok := m[k]</code> tell you?</li>
+    <li><strong>Question 3:</strong> What happens if you write to a nil map?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>len</code> is the number of elements; <code>cap</code> is the capacity of the underlying array.<br>
+    <strong>2:</strong> <code>ok</code> is true if the key exists, false if it is absent (distinguishing from zero value).<br>
+    <strong>3:</strong> It panics at runtime.
+  </div>
+</div>
+</section>

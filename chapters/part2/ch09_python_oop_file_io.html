@@ -1,0 +1,213 @@
+<section id="ch09">
+<h1>Chapter 9: Python OOP, File I/O, and Error Handling</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Define classes with <code>__init__</code>, methods, properties, and inheritance.</li>
+    <li>Read and write files using context managers (<code>with</code>).</li>
+    <li>Handle exceptions with <code>try/except/else/finally</code> and custom exception classes.</li>
+    <li>Work with JSON serialization and CSV reading/writing.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>OOP lets you model real-world entities, file I/O is how programs persist data, and error handling keeps programs robust. Together they form the backbone of any non-trivial Python application.</p>
+</div>
+
+<h2>9.1 Classes and Objects</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>bank_account.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+bank_account.py - Python OOP: classes, inheritance, properties, exceptions.
+"""
+
+from __future__ import annotations
+
+class InsufficientFundsError(Exception):
+    """Custom exception raised when a withdrawal exceeds the balance."""
+    pass
+
+class BankAccount:
+    def __init__(self, owner: str, initial_balance: float = 0.0) -> None:
+        self.owner = owner
+        self._balance = float(initial_balance)
+
+    @property
+    def balance(self) -> float:
+        return self._balance
+
+    def deposit(self, amount: float) -> None:
+        if amount <= 0:
+            raise ValueError("deposit amount must be positive")
+        self._balance += amount
+
+    def withdraw(self, amount: float) -> None:
+        if amount > self._balance:
+            raise InsufficientFundsError(
+                f"Cannot withdraw {amount}; balance is {self._balance}"
+            )
+        self._balance -= amount
+
+    def __str__(self) -> str:
+        return f"BankAccount(owner={self.owner!r}, balance={self._balance})"
+
+class SavingsAccount(BankAccount):
+    def __init__(self, owner: str, initial_balance: float = 0.0, interest_rate: float = 0.01) -> None:
+        super().__init__(owner, initial_balance)
+        self.interest_rate = interest_rate
+
+    def apply_interest(self) -> None:
+        self._balance *= (1 + self.interest_rate)
+
+if __name__ == "__main__":
+    acct = SavingsAccount("Alice", 1000.0)
+    acct.deposit(500.0)
+    print(acct.balance)
+    acct.apply_interest()
+    print(acct)</pre>
+</div>
+
+<h2>9.2 File I/O with Context Managers</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>file_io.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+file_io.py - Reading/writing text files and JSON with context managers.
+"""
+
+import json
+from pathlib import Path
+
+def write_text(path: Path, content: str) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+def read_text(path: Path) -> str:
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+def write_json(path: Path, data: object) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+def read_json(path: Path) -> object:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+if __name__ == "__main__":
+    p = Path("example.json")
+    write_json(p, {"name": "Alice", "role": "developer"})
+    print(read_text(p))</pre>
+</div>
+
+<h2>9.3 Error Handling</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>error_handling.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+error_handling.py - try/except/else/finally and custom exceptions.
+"""
+
+def divide(a: float, b: float) -> float:
+    try:
+        result = a / b
+    except ZeroDivisionError:
+        print("Error: division by zero")
+        raise
+    except TypeError as e:
+        print(f"Error: invalid type - {e}")
+        raise
+    else:
+        print(f"Division succeeded: {result}")
+        return result
+    finally:
+        print("finally block always runs")
+
+if __name__ == "__main__":
+    divide(10, 2)
+    divide(10, 0)</pre>
+</div>
+
+<h2>9.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python bank_account.py</span>
+  </div>
+  <pre>1500.0
+1515.0
+BankAccount(owner='Alice', balance=1515.0)</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python error_handling.py</span>
+  </div>
+  <pre>Division succeeded: 5.0
+finally block always runs
+Error: division by zero
+finally block always runs
+Traceback (most recent call last):
+  ...
+ZeroDivisionError: division by zero</pre>
+</div>
+
+<h2>9.5 Line-by-Line Deconstruction</h2>
+<ul>
+  <li><code>from __future__ import annotations</code>: Enables postponed evaluation of type hints (useful for forward references).</li>
+  <li><code>@property</code>: Makes <code>balance</code> read-only without exposing the private <code>_balance</code> attribute directly.</li>
+  <li><code>super().__init__(owner, initial_balance)</code>: Calls the parent class constructor in inheritance.</li>
+  <li><code>with open(...) as f:</code>: Context manager guarantees the file is closed even if an exception occurs.</li>
+  <li><code>raise</code> (bare): Re-raises the current exception after logging it.</li>
+</ul>
+
+<h2>9.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: OOP, File I/O, Error Handling</div>
+  <p><strong>1. Path traversal:</strong> Never open a file path derived from user input without validating it (e.g., <code>../../../etc/passwd</code>). Resolve and canonicalize paths with <code>Path.resolve()</code>.</p>
+  <p><strong>2. Information disclosure in tracebacks:</strong> Uncaught exceptions print stack traces that may reveal file paths, library versions, and code structure. Catch and log errors gracefully in production.</p>
+  <p><strong>3. Unsafe deserialization:</strong> <code>json.load</code> is safe for JSON, but <code>pickle.load</code> can execute arbitrary code. Never unpickle data from untrusted sources.</p>
+  <p><strong>4. Bare <code>except:</code>:</strong> Catching all exceptions including <code>KeyboardInterrupt</code> and <code>SystemExit</code> can make programs impossible to stop. Always catch specific exception types.</p>
+</div>
+
+<h2>9.7 Performance Considerations</h2>
+<p>Reading a file line-by-line with <code>for line in f:</code> uses constant memory, while <code>f.read()</code> loads the entire file. For JSON, <code>json.load</code> streams from a file object efficiently. Exception handling has negligible cost when no exception is raised.</p>
+
+<h2>9.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Contact Manager:</strong> A class-based program that stores contacts in a JSON file, with add/search/delete operations and input validation.</li>
+  <li><strong>Log Parser:</strong> Read a log file line by line, extract ERROR lines with timestamps, and write them to a separate file.</li>
+  <li><strong>Bank CLI:</strong> Extend <code>BankAccount</code> into a command-line REPL supporting deposit, withdraw, and balance commands.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 9 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What does <code>with open(...) as f:</code> guarantee?</li>
+    <li><strong>Question 2:</strong> What is the purpose of <code>super().__init__()</code>?</li>
+    <li><strong>Question 3:</strong> Why should you avoid <code>pickle.load</code> on untrusted data?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> The file is automatically closed when the block exits, even if an exception occurs.<br>
+    <strong>2:</strong> It calls the parent class's initializer to set up inherited attributes.<br>
+    <strong>3:</strong> Pickle can execute arbitrary code during deserialization—a remote code execution risk.
+  </div>
+</div>
+</section>

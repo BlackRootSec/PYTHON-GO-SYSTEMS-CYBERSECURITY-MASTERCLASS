@@ -1,0 +1,251 @@
+<section id="ch26">
+<h1>Chapter 26: Python Packaging and Distribution</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Build a distributable Python package with <code>setuptools</code> and <code>pyproject.toml</code>.</li>
+    <li>Create a standalone executable with <code>PyInstaller</code>.</li>
+    <li>Publish to a package index (TestPyPI / PyPI) — conceptually.</li>
+    <li>Install and run distributed packages in isolated venvs.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Code that cannot be installed and run by others is not yet software. Packaging turns a script into a reproducible, versioned artifact with declared dependencies.</p>
+</div>
+
+<h2>26.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Package manifest</td>
+      <td><code>pyproject.toml</code> / <code>setup.py</code></td>
+      <td><code>go.mod</code></td>
+    </tr>
+    <tr>
+      <td>Dependency list</td>
+      <td><code>requirements.txt</code></td>
+      <td><code>go.mod</code> require directives</td>
+    </tr>
+    <tr>
+      <td>Build tool</td>
+      <td><code>setuptools</code>, <code>build</code>, <code>wheel</code></td>
+      <td><code>go build</code></td>
+    </tr>
+    <tr>
+      <td>Standalone executable</td>
+      <td><code>PyInstaller</code>, <code>cx_Freeze</code>, <code>Nuitka</code></td>
+      <td><code>go build</code> (native, static by default)</td>
+    </tr>
+    <tr>
+      <td>Package registry</td>
+      <td>PyPI / TestPyPI</td>
+      <td>Git, module proxies (proxy.golang.org)</td>
+    </tr>
+    <tr>
+      <td>Install command</td>
+      <td><code>pip install</code></td>
+      <td><code>go get</code> / <code>go install</code></td>
+    </tr>
+    <tr>
+      <td>Virtual env</td>
+      <td><code>venv</code></td>
+      <td>Module cache (<code>GOPATH/pkg/mod</code>)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>26.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-text">
+    <span>pyproject.toml</span>
+    <span>Python package manifest</span>
+  </div>
+  <pre>[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "calculator"
+version = "0.1.0"
+description = "Example calculator package"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.scripts]
+calc = "calculator.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>src/calculator/__init__.py</span>
+    <span>Package init</span>
+  </div>
+  <pre>"""calculator — example distributable package."""
+
+__version__ = "0.1.0"
+
+
+def add(a: int, b: int) -> int:
+    return a + b</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>src/calculator/cli.py</span>
+    <span>Console entry point</span>
+  </div>
+  <pre>import sys
+from . import add
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print("Usage: calc <a> <b>")
+        return 1
+    a, b = int(sys.argv[1]), int(sys.argv[2])
+    print(add(a, b))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())</pre>
+</div>
+
+<h2>26.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-text">
+    <span>go.mod</span>
+    <span>Go module manifest</span>
+  </div>
+  <pre>module example.com/calculator
+
+go 1.22</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>cmd/calc/main.go</span>
+    <span>Go CLI entry point</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+)
+
+func add(a, b int) int {
+	return a + b
+}
+
+func main() {
+	if len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "Usage: calc <a> <b>")
+		os.Exit(1)
+	}
+	a, err := strconv.Atoi(os.Args[1])
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid integer: %v\n", err)
+		os.Exit(1)
+	}
+	b, err := strconv.Atoi(os.Args[2])
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "invalid integer: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Println(add(a, b))
+}</pre>
+</div>
+
+<h2>26.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>Build and install Python package</span>
+  </div>
+  <pre>python -m venv venv
+# Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
+# Linux (Bash):
+source venv/bin/activate
+pip install build
+python -m build --wheel
+pip install dist/calculator-0.1.0-py3-none-any.whl
+calc 2 3
+# Output: 5</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>Build and install Go binary</span>
+  </div>
+  <pre>go mod init example.com/calculator
+go build -o calc ./cmd/calc
+./calc 2 3
+# Output: 5
+# Windows (PowerShell): .\calc.exe 2 3</pre>
+</div>
+
+<h2>26.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>[project.scripts]</code>: Declares a console entry point so <code>pip install</code> creates a <code>calc</code> command.</li>
+  <li><code>from . import add</code>: Relative import within the package.</li>
+  <li><code>sys.exit(main())</code>: Returns the CLI exit code to the shell.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>module example.com/calculator</code>: Module path used for imports.</li>
+  <li><code>strconv.Atoi</code>: Parses a string to an int, returning (<code>int</code>, <code>error</code>).</li>
+  <li><code>os.Exit(1)</code>: Exits with failure status on bad input.</li>
+</ul>
+
+<h2>26.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Python Packaging</div>
+  <p><strong>1. Dependency trust:</strong> <code>pip install</code> runs arbitrary code from <code>setup.py</code> during install. Pin versions and use hashes (<code>pip install --require-hashes</code>).</p>
+  <p><strong>2. Typosquatting:</strong> Verify package names on PyPI before installing.</p>
+  <p><strong>3. PyInstaller:</strong> Bundles the interpreter and code into one executable — reverse engineering is easier than with compiled Go; do not ship secrets inside.</p>
+  <p><strong>4. TestPyPI:</strong> Publish to TestPyPI first to validate the package before pushing to PyPI.</p>
+</div>
+
+<h2>26.7 Performance Considerations</h2>
+<p>Python startup includes interpreter boot; PyInstaller adds extraction overhead (one-file mode unpacks to a temp dir). Go binaries start instantly and are statically linked by default.</p>
+
+<h2>26.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Build a wheel:</strong> Create <code>pyproject.toml</code>, run <code>python -m build --wheel</code>, and install the wheel in a fresh venv.</li>
+  <li><strong>PyInstaller:</strong> Package a script into a single-file executable and run it on a machine without Python installed.</li>
+  <li><strong>Go cross-build:</strong> Build the same Go CLI for Windows from Linux: <code>GOOS=windows GOARCH=amd64 go build -o calc.exe ./cmd/calc</code>.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 26 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What Python file declares package metadata in modern packaging?</li>
+    <li><strong>Question 2:</strong> What tool creates a standalone executable from a Python script?</li>
+    <li><strong>Question 3:</strong> What is the Go equivalent of <code>requirements.txt</code>?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>pyproject.toml</code>.<br>
+    <strong>2:</strong> <code>PyInstaller</code> (also <code>cx_Freeze</code>, <code>Nuitka</code>).<br>
+    <strong>3:</strong> <code>go.mod</code>.
+  </div>
+</div>
+</section>

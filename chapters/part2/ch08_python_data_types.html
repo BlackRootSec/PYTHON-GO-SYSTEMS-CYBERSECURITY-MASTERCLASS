@@ -1,0 +1,214 @@
+<section id="ch08">
+<h1>Chapter 8: Python Data Types, Control Flow, and Collections</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Work with Python's built-in data types: str, int, float, bool, None.</li>
+    <li>Use control flow: if/elif/else, for loops, while loops, break/continue.</li>
+    <li>Use collections: lists, dicts, sets, tuples with comprehension syntax.</li>
+    <li>Understand Python's dynamic typing and truthiness rules.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Data types and control flow are the foundation of every program. Python's dynamic typing and rich collection literals make it expressive for scripting and data work, while its truthiness rules (empty containers are falsy) shape idiomatic code.</p>
+</div>
+
+<h2>8.1 Data Types and Variables</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>data_types.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+data_types.py - Python built-in data types and truthiness.
+"""
+
+# Numeric types
+integer: int = 42
+floating: float = 3.14
+complex_num: complex = 1 + 2j
+
+# Text and boolean
+text: str = "Hello, World!"
+flag: bool = True
+nothing: None = None
+
+# Collections
+fruits: list[str] = ["apple", "banana", "cherry"]
+coordinates: tuple[float, float] = (40.7128, -74.0060)
+person: dict[str, object] = {"name": "Alice", "age": 30}
+unique_ids: set[int] = {101, 202, 303, 101}  # duplicates removed
+
+def demonstrate_truthiness() -> None:
+    """Empty collections and zero numerics are falsy in Python."""
+    values = [0, 0.0, "", [], {}, set(), None, False]
+    for v in values:
+        print(f"{v!r:20} -> bool: {bool(v)}")
+
+if __name__ == "__main__":
+    demonstrate_truthiness()</pre>
+</div>
+
+<h2>8.2 Control Flow</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>control_flow.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+control_flow.py - if/elif/else, for, while, break, continue.
+"""
+
+def grade_score(score: int) -> str:
+    if score >= 90:
+        return "A"
+    elif score >= 80:
+        return "B"
+    elif score >= 70:
+        return "C"
+    else:
+        return "F"
+
+def process_items(items: list[int]) -> list[int]:
+    results: list[int] = []
+    for item in items:
+        if item < 0:
+            continue  # skip negatives
+        if item > 100:
+            break     # stop entirely
+        results.append(item * 2)
+    return results
+
+def countdown(n: int) -> None:
+    while n > 0:
+        print(n)
+        n -= 1
+    print("Liftoff!")
+
+if __name__ == "__main__":
+    print(grade_score(85))
+    print(process_items([10, -5, 20, 150, 30]))
+    countdown(3)</pre>
+</div>
+
+<h2>8.3 List, Dict, and Set Comprehensions</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>comprehensions.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+comprehensions.py - Python comprehension syntax.
+"""
+
+numbers = [1, 2, 3, 4, 5, 6]
+
+# List comprehension
+squares = [n * n for n in numbers]
+
+# List comprehension with filter
+evens = [n for n in numbers if n % 2 == 0]
+
+# Dict comprehension
+square_map = {n: n * n for n in numbers}
+
+# Set comprehension
+parity = {n % 2 for n in numbers}
+
+print(f"squares:   {squares}")
+print(f"evens:     {evens}")
+print(f"square_map: {square_map}")
+print(f"parity:    {parity}")</pre>
+</div>
+
+<h2>8.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python data_types.py</span>
+  </div>
+  <pre>0                  -> bool: False
+0.0                -> bool: False
+                   -> bool: False
+[]                 -> bool: False
+{}                 -> bool: False
+set()              -> bool: False
+None               -> bool: False
+False              -> bool: False</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python control_flow.py</span>
+  </div>
+  <pre>B
+[20, 40, 60]
+3
+2
+1
+Liftoff!</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python comprehensions.py</span>
+  </div>
+  <pre>squares:   [1, 4, 9, 16, 25, 36]
+evens:     [2, 4, 6]
+square_map: {1: 1, 2: 4, 3: 9, 4: 16, 5: 25, 6: 36}
+parity:    {0, 1}</pre>
+</div>
+
+<h2>8.5 Line-by-Line Deconstruction</h2>
+<ul>
+  <li><code>fruits: list[str] = [...]</code>: Variable annotation with a generic type hint (enforced only by static checkers like <code>mypy</code>, not at runtime).</li>
+  <li><code>for v in values:</code>: Python's <code>for</code> iterates directly over items, not indices—no index variable needed.</li>
+  <li><code>{n: n * n for n in numbers}</code>: Dict comprehension builds a mapping in a single expression.</li>
+  <li><code>if not data:</code>: Empty containers are falsy—idiomatic Python checks emptiness with truthiness rather than <code>len() == 0</code>.</li>
+</ul>
+
+<h2>8.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Data Types and Control Flow</div>
+  <p><strong>1. Type confusion:</strong> Python's dynamic typing means a variable can hold any type. Never trust user input to be the type you expect—validate and cast explicitly.</p>
+  <p><strong>2. Mutable default arguments:</strong> <code>def f(items: list = []):</code> shares the same list across calls—a classic bug that can leak state between unrelated operations.</p>
+  <p><strong>3. Truthiness pitfalls:</strong> <code>if user_input:</code> is False for <code>0</code>, <code>""</code>, <code>[]</code>, <code>{}</code>—a legitimate value of zero or empty string may be rejected unintentionally. Check <code>is None</code> explicitly when absence matters.</p>
+  <p><strong>4. Injection via format strings:</strong> Be careful with f-strings in SQL or shell contexts—use parameterized queries instead of string interpolation.</p>
+</div>
+
+<h2>8.7 Performance Considerations</h2>
+<p>List comprehensions are faster than equivalent <code>for</code> loops with <code>.append()</code> because they run at C speed in the interpreter. Set and dict lookups are O(1) average case due to hash tables. For large numeric workloads, prefer NumPy arrays over Python lists.</p>
+
+<h2>8.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Word Frequency Counter:</strong> Read a text file and count word occurrences using a dict. Print the top 10 most common words.</li>
+  <li><strong>Prime Number Sieve:</strong> Implement the Sieve of Eratosthenes using a set to mark composites. Print primes up to N.</li>
+  <li><strong>Menu-Driven Calculator:</strong> Build a REPL with a <code>while</code> loop supporting add/subtract/multiply/divide, with input validation.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 8 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What does <code>bool([])</code> return in Python, and why?</li>
+    <li><strong>Question 2:</strong> What is the difference between a <code>list</code> and a <code>tuple</code>?</li>
+    <li><strong>Question 3:</strong> What does a dict comprehension <code>{n: n*2 for n in range(5)}</code> produce?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>False</code> — empty containers are falsy in Python.<br>
+    <strong>2:</strong> Lists are mutable; tuples are immutable.<br>
+    <strong>3:</strong> <code>{0: 0, 1: 2, 2: 4, 3: 6, 4: 8}</code>.
+  </div>
+</div>
+</section>

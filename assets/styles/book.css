@@ -1,0 +1,372 @@
+/* textbook/assets/styles/book.css */
+@page {
+    size: A4 portrait;
+    margin: 22mm 18mm 22mm 18mm;
+    @top-left {
+        content: "PYTHON & GO: SYSTEMS & CYBERSECURITY MASTERCLASS";
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 8pt;
+        color: #718096;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border-bottom: 0.5pt solid #e2e8f0;
+        padding-bottom: 4px;
+        margin-bottom: 10px;
+    }
+    @top-right {
+        content: string(chapter-title);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 8pt;
+        color: #718096;
+        border-bottom: 0.5pt solid #e2e8f0;
+        padding-bottom: 4px;
+        margin-bottom: 10px;
+    }
+    @bottom-left {
+        content: "Volume 1: Foundations, Python & Go Core, and Architecture";
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 8pt;
+        color: #a0aec0;
+    }
+    @bottom-right {
+        content: "Page " counter(page);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 8pt;
+        font-weight: 600;
+        color: #4a5568;
+    }
+}
+
+@page :first {
+    margin: 0;
+    @top-left { content: none; }
+    @top-right { content: none; }
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+}
+
+body {
+    font-family: 'DejaVu Sans', 'Liberation Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.55;
+    color: #2d3748;
+    background-color: #ffffff;
+    margin: 0;
+    padding: 0;
+}
+
+/* Cover page styling */
+.cover-page {
+    page-break-after: always;
+    height: 100vh;
+    box-sizing: border-box;
+    padding: 50mm 25mm 30mm 25mm;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.cover-badge {
+    display: inline-block;
+    background: #3b82f6;
+    color: #ffffff;
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border-radius: 4px;
+    margin-bottom: 25px;
+}
+
+.cover-title {
+    font-size: 32pt;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #f8fafc;
+    margin-bottom: 12px;
+}
+
+.cover-title .highlight-py {
+    color: #38bdf8;
+}
+
+.cover-title .highlight-go {
+    color: #00add8;
+}
+
+.cover-subtitle {
+    font-size: 15pt;
+    font-weight: 400;
+    color: #94a3b8;
+    line-height: 1.4;
+    margin-bottom: 40px;
+    border-left: 3px solid #38bdf8;
+    padding-left: 15px;
+}
+
+.cover-meta {
+    margin-top: auto;
+    border-top: 1px solid #334155;
+    padding-top: 25px;
+    font-size: 9pt;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+}
+
+/* Headings */
+h1 {
+    string-set: chapter-title content();
+    font-size: 20pt;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 2px solid #0284c7;
+    padding-bottom: 8px;
+    margin-top: 28px;
+    margin-bottom: 16px;
+    page-break-after: avoid;
+}
+
+h2 {
+    font-size: 14pt;
+    font-weight: 600;
+    color: #1e293b;
+    margin-top: 22px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 4px;
+    page-break-after: avoid;
+}
+
+h3 {
+    font-size: 11pt;
+    font-weight: 600;
+    color: #334155;
+    margin-top: 16px;
+    margin-bottom: 8px;
+    page-break-after: avoid;
+}
+
+h4 {
+    font-size: 10pt;
+    font-weight: 600;
+    color: #475569;
+    margin-top: 12px;
+    margin-bottom: 6px;
+    page-break-after: avoid;
+}
+
+p {
+    margin-top: 0;
+    margin-bottom: 10px;
+    text-align: justify;
+}
+
+/* Table of contents */
+.toc {
+    page-break-after: always;
+    padding-top: 10px;
+}
+
+.toc-title {
+    font-size: 18pt;
+    font-weight: 800;
+    color: #0f172a;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 6px;
+    margin-bottom: 20px;
+}
+
+.toc-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 9pt;
+    border-bottom: 1px dotted #cbd5e1;
+    padding-bottom: 2px;
+}
+
+.toc-part {
+    font-weight: 700;
+    color: #0284c7;
+    margin-top: 14px;
+    margin-bottom: 6px;
+    font-size: 10pt;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #94a3b8;
+    padding-bottom: 3px;
+}
+
+/* Callout boxes */
+.callout {
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 14px 0;
+    font-size: 9pt;
+    page-break-inside: avoid;
+}
+
+.callout-objectives {
+    background-color: #f0f9ff;
+    border-left: 4px solid #0284c7;
+    color: #0369a1;
+}
+
+.callout-why {
+    background-color: #f8fafc;
+    border-left: 4px solid #64748b;
+    color: #334155;
+}
+
+.callout-warning {
+    background-color: #fffbeb;
+    border-left: 4px solid #f59e0b;
+    color: #92400e;
+}
+
+.callout-security {
+    background-color: #fef2f2;
+    border-left: 4px solid #ef4444;
+    color: #991b1b;
+}
+
+.callout-title {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 8pt;
+    letter-spacing: 0.05em;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+}
+
+/* Code containers and labels */
+.code-container {
+    margin: 12px 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    overflow: hidden;
+    page-break-inside: avoid;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.code-header {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 12px;
+    font-size: 8pt;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.code-header-py {
+    background-color: #f0fdf4;
+    color: #166534;
+    border-left: 4px solid #22c55e;
+}
+
+.code-header-go {
+    background-color: #f0f9ff;
+    color: #075985;
+    border-left: 4px solid #0284c7;
+}
+
+.code-header-bash {
+    background-color: #f8fafc;
+    color: #334155;
+    border-left: 4px solid #64748b;
+}
+
+pre {
+    margin: 0;
+    padding: 10px 12px;
+    background-color: #f8fafc;
+    font-family: 'DejaVu Sans Mono', 'Liberation Mono', 'Consolas', monospace;
+    font-size: 8pt;
+    line-height: 1.45;
+    color: #1e293b;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+code {
+    font-family: 'DejaVu Sans Mono', 'Liberation Mono', 'Consolas', monospace;
+    font-size: 8.5pt;
+    background-color: #f1f5f9;
+    padding: 2px 4px;
+    border-radius: 3px;
+    color: #0f172a;
+}
+
+/* Comparison side-by-side tables */
+.comparison-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    font-size: 8.5pt;
+    page-break-inside: avoid;
+}
+
+.comparison-table th {
+    background-color: #0f172a;
+    color: #ffffff;
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 600;
+    border: 1px solid #334155;
+}
+
+.comparison-table td {
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    vertical-align: top;
+}
+
+.comparison-table tr:nth-child(even) {
+    background-color: #f8fafc;
+}
+
+/* Quiz and exercises */
+.quiz-box {
+    background: #fdf4ff;
+    border: 1px solid #f0abfc;
+    border-left: 4px solid #c026d3;
+    border-radius: 6px;
+    padding: 12px;
+    margin: 16px 0;
+    page-break-inside: avoid;
+}
+
+.quiz-question {
+    font-weight: 600;
+    color: #86198f;
+    margin-bottom: 6px;
+}
+
+.quiz-answers {
+    list-style-type: lower-alpha;
+    padding-left: 20px;
+    margin-top: 4px;
+    margin-bottom: 8px;
+}
+
+.answer-key {
+    background: #f1f5f9;
+    border: 1px dashed #94a3b8;
+    border-radius: 4px;
+    padding: 10px;
+    margin-top: 10px;
+    font-size: 8.5pt;
+    color: #334155;
+}
+
+.chapter-separator {
+    page-break-after: always;
+}

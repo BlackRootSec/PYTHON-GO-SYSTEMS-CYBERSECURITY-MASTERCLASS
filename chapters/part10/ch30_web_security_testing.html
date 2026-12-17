@@ -1,0 +1,192 @@
+<section id="ch30">
+<h1>Chapter 30: Web Security Testing — Authorized Assessment</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Describe the OWASP Top 10 categories and how to test for them.</li>
+    <li>Configure Burp Suite / OWASP ZAP for authorized testing.</li>
+    <li>Test for SQL injection, XSS, and SSRF safely in an isolated lab.</li>
+    <li>Write findings with evidence, impact, and remediation.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Web applications are the most exposed attack surface. Authorized security testing finds flaws before attackers do — but only when performed within a defined scope and rules of engagement.</p>
+</div>
+
+<div class="callout callout-warning">
+  <div class="callout-title">Rules of Engagement — Mandatory</div>
+  <p>Before any testing:</p>
+  <ul>
+    <li>Obtain written permission from the system owner.</li>
+    <li>Define the scope (in-scope hosts, out-of-scope hosts).</li>
+    <li>Agree on timing, data handling, and emergency contacts.</li>
+    <li>Test only in your isolated lab (WSL2 Kali VM) unless authorized otherwise.</li>
+  </ul>
+</div>
+
+<h2>30.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>OWASP Category</th><th>Example Flaw</th><th>Python Defense</th><th>Go Defense</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Injection</td>
+      <td>SQLi via unsanitized input</td>
+      <td>Parameterized <code>sqlite3</code> queries</td>
+      <td>Parameterized <code>database/sql</code> queries</td>
+    </tr>
+    <tr>
+      <td>Broken Access Control</td>
+      <td>IDOR — accessing another user's record</td>
+      <td>Check ownership per request</td>
+      <td>Check ownership per request</td>
+    </tr>
+    <tr>
+      <td>Cross-Site Scripting (XSS)</td>
+      <td>Reflected input in HTML response</td>
+      <td><code>html.escape</code> on output</td>
+      <td><code>html.EscapeString</code> on output</td>
+    </tr>
+    <tr>
+      <td>Security Misconfiguration</td>
+      <td>Debug mode left on in production</td>
+      <td>Production config disables debug</td>
+      <td>Production config disables debug</td>
+    </tr>
+    <tr>
+      <td>Server-Side Request Forgery (SSRF)</td>
+      <td>Fetching attacker-supplied URLs</td>
+      <td>Allowlist destination hosts/schemes</td>
+      <td>Allowlist destination hosts/schemes</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>30.2 Python Implementation — Output Encoding (XSS Defense)</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>escape_output.py</span>
+    <span>Python 3.12 — HTML escaping to prevent XSS</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+escape_output.py - Safely render user-supplied input into HTML.
+"""
+import html
+
+
+def render_profile(username: str, bio: str) -> str:
+    # Escape on output so HTML metacharacters cannot execute as markup
+    safe_user = html.escape(username, quote=True)
+    safe_bio = html.escape(bio, quote=True)
+    return f"""<html><body>
+    <h1>Profile: {safe_user}</h1>
+    <p>{safe_bio}</p>
+    </body></html>"""
+
+
+def main() -> None:
+    # Malicious input that would execute if unescaped
+    malicious = '<script>alert("XSS")</script>'
+    print(render_profile("attacker", malicious))
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>30.3 Go Implementation — Output Encoding (XSS Defense)</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>escape_output.go</span>
+    <span>Go 1.22 — HTML escaping to prevent XSS</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"html"
+)
+
+func renderProfile(username, bio string) string {
+	// Escape on output so HTML metacharacters cannot execute as markup
+	safeUser := html.EscapeString(username)
+	safeBio := html.EscapeString(bio)
+	return fmt.Sprintf(`<html><body>
+		<h1>Profile: %s</h1>
+		<p>%s</p>
+		</body></html>`, safeUser, safeBio)
+}
+
+func main() {
+	malicious := `<script>alert("XSS")</script>`
+	fmt.Println(renderProfile("attacker", malicious))
+}</pre>
+</div>
+
+<h2>30.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python3 escape_output.py</span>
+  </div>
+  <pre>&lt;html&gt;&lt;body&gt;
+    &lt;h1&gt;Profile: attacker&lt;/h1&gt;
+    &lt;p&gt;&lt;script&gt;alert("XSS")&lt;/script&gt;&lt;/p&gt;
+    &lt;/body&gt;&lt;/html&gt;</pre>
+</div>
+
+<h2>30.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>html.escape(username, quote=True)</code>: Converts <code>&lt;</code>, <code>&gt;</code>, <code>&amp;</code>, <code>"</code> to entities so browsers render them as text, not markup.</li>
+  <li>Escape <strong>on output</strong>, not input — the stored value stays intact; rendering is made safe.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>html.EscapeString</code>: Go's equivalent HTML escaper.</li>
+  <li>Same principle: escape at the trust boundary (output), not at input.</li>
+</ul>
+
+<h2>30.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Web Security Testing</div>
+  <p><strong>1. Authorization:</strong> Testing without written permission is illegal, regardless of intent. Document the rules of engagement.</p>
+  <p><strong>2. Lab isolation:</strong> Use your WSL2 Kali VM for tooling (Burp Suite Community, OWASP ZAP) and never scan production networks without authorization.</p>
+  <p><strong>3. Responsible disclosure:</strong> Report findings privately to the owner with steps to reproduce and remediation advice; do not publish publicly without agreement.</p>
+  <p><strong>4. Burp/ZAP scope:</strong> Limit the proxy scope to in-scope targets so you do not accidentally attack third parties.</p>
+</div>
+
+<h2>30.7 Performance Considerations</h2>
+<p>HTML escaping is O(n) and cheap. Apply it at every output boundary; do not rely on a single central filter.</p>
+
+<h2>30.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Encoding:</strong> Render a profile with malicious input in both languages; confirm the browser would see entities, not executable script.</li>
+  <li><strong>Tool setup:</strong> Install Burp Suite Community Edition or OWASP ZAP in your Kali VM; configure the browser proxy to 127.0.0.1:8080.</li>
+  <li><strong>Authorized target:</strong> Test against a deliberately vulnerable local application (e.g., OWASP Juice Shop or DVWA running in a container) only.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 30 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What must you obtain before testing any system?</li>
+    <li><strong>Question 2:</strong> What Python function escapes HTML output?</li>
+    <li><strong>Question 3:</strong> Where should output escaping be applied — input or output?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> Written permission from the system owner (rules of engagement).<br>
+    <strong>2:</strong> <code>html.escape</code>.<br>
+    <strong>3:</strong> Output (at the trust boundary).
+  </div>
+</div>
+</section>

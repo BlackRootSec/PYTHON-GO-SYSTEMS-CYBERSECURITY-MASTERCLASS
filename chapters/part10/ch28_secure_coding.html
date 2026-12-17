@@ -1,0 +1,234 @@
+<section id="ch28">
+<h1>Chapter 28: Secure Coding Fundamentals</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Validate and sanitize all untrusted input in Python and Go.</li>
+    <li>Prevent injection flaws (SQL, command, path traversal).</li>
+    <li>Apply output encoding and least-privilege principles.</li>
+    <li>Handle secrets without hardcoding them in source.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Most vulnerabilities begin with untrusted input that is trusted too much. Secure coding is defensive by default: validate input, encode output, and never assume your environment is safe.</p>
+</div>
+
+<div class="callout callout-warning">
+  <div class="callout-title">Authorized Testing Only</div>
+  <p>The techniques in this chapter are for building secure software and for testing systems you own or have explicit written permission to test. Unauthorized testing of systems you do not own is illegal and unethical.</p>
+</div>
+
+<h2>28.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Defense</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SQL queries</td>
+      <td><code>sqlite3</code> parameterized (? placeholders)</td>
+      <td><code>database/sql</code> parameterized (? placeholders)</td>
+    </tr>
+    <tr>
+      <td>Command execution</td>
+      <td><code>subprocess.run([...], shell=False)</code></td>
+      <td><code>exec.Command(name, args...)</code> (no shell)</td>
+    </tr>
+    <tr>
+      <td>Path traversal</td>
+      <td><code>pathlib.Path</code> + resolve + is_relative_to</td>
+      <td><code>filepath.Clean</code> + <code>filepath.Rel</code> check</td>
+    </tr>
+    <tr>
+      <td>Output encoding</td>
+      <td><code>html.escape</code></td>
+      <td><code>html.EscapeString</code></td>
+    </tr>
+    <tr>
+      <td>Secrets</td>
+      <td>Environment variables / keyring</td>
+      <td>Environment variables / secret stores</td>
+    </tr>
+    <tr>
+      <td>Randomness</td>
+      <td><code>secrets</code> module (not <code>random</code>)</td>
+      <td><code>crypto/rand</code> (not <code>math/rand</code>)</td>
+    </tr>
+    <tr>
+      <td>Logging</td>
+      <td><code>logging</code> (never log secrets)</td>
+      <td><code>log/slog</code> (never log secrets)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>28.2 Python Implementation — Safe Command Runner</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>safe_run.py</span>
+    <span>Python 3.12 — allowlist command execution</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+safe_run.py - Run an allowlisted command with arguments.
+Never passes user input through a shell.
+"""
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+ALLOWLIST = {"ls", "whoami", "id", "pwd"}
+
+
+def safe_run(command: str, args: list[str]) -> subprocess.CompletedProcess:
+    if command not in ALLOWLIST:
+        raise ValueError(f"Command not allowed: {command}")
+    # shell=False (default): args passed directly, no shell interpretation
+    return subprocess.run([command, *args], check=True, text=True,
+                          capture_output=True)
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("Usage: safe_run.py <command> [args...]")
+        return 1
+    command = sys.argv[1]
+    args = sys.argv[2:]
+    try:
+        result = safe_run(command, args)
+        print(result.stdout)
+        return result.returncode
+    except (ValueError, subprocess.CalledProcessError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())</pre>
+</div>
+
+<h2>28.3 Go Implementation — Safe Command Runner</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>safe_run.go</span>
+    <span>Go 1.22 — allowlist command execution</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+var allowlist = map[string]bool{
+	"ls":   true,
+	"whoami": true,
+	"id":   true,
+	"pwd":  true,
+}
+
+func safeRun(command string, args []string) error {
+	if !allowlist[command] {
+		return fmt.Errorf("command not allowed: %s", command)
+	}
+	// exec.Command does not invoke a shell by default — args are passed directly
+	cmd := exec.Command(command, args...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("command failed: %w\n%s", err, string(out))
+	}
+	fmt.Print(string(out))
+	return nil
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprintln(os.Stderr, "Usage: safe_run <command> [args...]")
+		os.Exit(1)
+	}
+	if err := safeRun(os.Args[1], os.Args[2:]); err != nil {
+		fmt.Fprintln(os.Stderr, "Error:", err)
+		os.Exit(1)
+	}
+}</pre>
+</div>
+
+<h2>28.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>Allowed command</span>
+  </div>
+  <pre>python3 safe_run.py whoami
+# Output: hexonedc (or current user)
+go run safe_run.go whoami
+# Output: hexonedc</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>Blocked command (not in allowlist)</span>
+  </div>
+  <pre>python3 safe_run.py rm
+# Error: Command not allowed: rm
+go run safe_run.go rm
+# Error: command not allowed: rm</pre>
+</div>
+
+<h2>28.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>subprocess.run([command, *args], shell=False)</code>: Default <code>shell=False</code> means no shell metacharacter interpretation — blocks <code>; rm -rf /</code>-style injection.</li>
+  <li><code>ALLOWLIST</code>: Only named commands may run — default-deny posture.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>exec.Command(command, args...)</code>: Does not invoke a shell; each argument is passed as-is to the target process.</li>
+  <li><code>allowlist[command]</code>: Map lookup returns the zero value (<code>false</code>) for unknown keys — implicit default-deny.</li>
+</ul>
+
+<h2>28.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Secure Coding</div>
+  <p><strong>1. Command injection:</strong> Never build a shell string from user input. Use the list form of <code>subprocess</code>/<code>exec</code> and an allowlist.</p>
+  <p><strong>2. Path traversal:</strong> Resolve and canonicalize paths; confirm the result stays inside the intended base directory (<code>is_relative_to</code> in Python 3.9+, <code>filepath.Rel</code> with a <code>..</code> check in Go).</p>
+  <p><strong>3. Secrets:</strong> Never hardcode API keys, passwords, or tokens. Load from environment variables or a secret manager at runtime.</p>
+  <p><strong>4. Randomness:</strong> Use <code>secrets</code> (Python) or <code>crypto/rand</code> (Go) for tokens, keys, and passwords — never <code>random</code>/<code>math/rand</code>, which are predictable.</p>
+</div>
+
+<h2>28.7 Performance Considerations</h2>
+<p>Validation adds negligible overhead compared to the cost of a breach. Compile allowlists once at startup rather than per-request.</p>
+
+<h2>28.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Allowlist:</strong> Extend <code>safe_run</code> to accept only a fixed set of commands; attempt a shell-metacharacter payload and confirm it is rejected.</li>
+  <li><strong>Path traversal:</strong> Write a file reader that only serves files under <code>./public/</code>; test with <code>../../etc/passwd</code>.</li>
+  <li><strong>Secrets:</strong> Refactor a script to read an API key from an environment variable instead of a literal string.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 28 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> Why should <code>shell=True</code> (Python) or a shell wrapper (Go) be avoided with user input?</li>
+    <li><strong>Question 2:</strong> Which Python module provides cryptographically strong randomness?</li>
+    <li><strong>Question 3:</strong> Which Go package provides cryptographically strong randomness?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> Shell metacharacters (<code>;</code>, <code>&</code>, <code>|</code>, backticks) enable command injection.<br>
+    <strong>2:</strong> <code>secrets</code>.<br>
+    <strong>3:</strong> <code>crypto/rand</code>.
+  </div>
+</div>
+</section>

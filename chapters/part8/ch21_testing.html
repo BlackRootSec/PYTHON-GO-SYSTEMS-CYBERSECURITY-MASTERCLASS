@@ -1,0 +1,262 @@
+<section id="ch21">
+<h1>Chapter 21: Testing — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Write unit tests in Python (unittest / pytest) and Go (testing package).</li>
+    <li>Use table-driven tests in Go and parametrized tests in Python.</li>
+    <li>Measure test coverage in both languages.</li>
+    <li>Run tests from the command line in PowerShell and Bash.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Automated tests catch regressions early, document expected behavior, and give confidence to refactor. Go's <code>testing</code> package is built into the standard library; Python's <code>unittest</code> is stdlib while <code>pytest</code> is the community favorite for richer features.</p>
+</div>
+
+<h2>21.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Stdlib test framework</td>
+      <td><code>unittest</code></td>
+      <td><code>testing</code></td>
+    </tr>
+    <tr>
+      <td>Popular community framework</td>
+      <td><code>pytest</code></td>
+      <td>None needed—<code>testing</code> is idiomatic</td>
+    </tr>
+    <tr>
+      <td>Test file naming</td>
+      <td><code>test_*.py</code> or <code>*_test.py</code></td>
+      <td><code>*_test.go</code></td>
+    </tr>
+    <tr>
+      <td>Test function naming</td>
+      <td><code>def test_*</code> (pytest) / method <code>test_*</code> (unittest)</td>
+      <td><code>func TestXxx(t *testing.T)</code></td>
+    </tr>
+    <tr>
+      <td>Assertions</td>
+      <td><code>assertEqual</code>, <code>assertTrue</code> / <code>assert</code></td>
+      <td><code>t.Errorf</code>, <code>t.Fatalf</code>, <code>require.Equal</code> (external)</td>
+    </tr>
+    <tr>
+      <td>Table-driven tests</td>
+      <td><code>pytest.mark.parametrize</code></td>
+      <td>Loop over anonymous struct slice</td>
+    </tr>
+    <tr>
+      <td>Coverage</td>
+      <td><code>coverage</code> package</td>
+      <td><code>go test -cover</code></td>
+    </tr>
+    <tr>
+      <td>Run command</td>
+      <td><code>pytest</code> or <code>python -m unittest</code></td>
+      <td><code>go test ./...</code></td>
+    </tr>
+    <tr>
+      <td>Setup/teardown</td>
+      <td><code>setUp</code>/<code>tearDown</code> or pytest fixtures</td>
+      <td><code>TestMain</code> or helper functions</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>21.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>calculator.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>"""calculator.py - Simple module under test."""
+
+
+def add(a: int, b: int) -> int:
+    return a + b
+
+
+def divide(a: int, b: int) -> float:
+    if b == 0:
+        raise ValueError("cannot divide by zero")
+    return a / b</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>test_calculator.py</span>
+    <span>pytest style</span>
+  </div>
+  <pre>"""test_calculator.py - Tests for calculator.py."""
+
+import pytest
+from calculator import add, divide
+
+
+@pytest.mark.parametrize("a,b,expected", [
+    (2, 3, 5),
+    (-1, 1, 0),
+    (0, 0, 0),
+])
+def test_add(a, b, expected):
+    assert add(a, b) == expected
+
+
+def test_divide_by_zero():
+    with pytest.raises(ValueError, match="cannot divide by zero"):
+        divide(1, 0)
+
+
+def test_divide_normal():
+    assert divide(6, 3) == 2.0</pre>
+</div>
+
+<h2>21.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>calculator.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package calculator
+
+func Add(a, b int) int {
+	return a + b
+}
+
+func Divide(a, b int) (float64, error) {
+	if b == 0 {
+		return 0, fmt.Errorf("cannot divide by zero")
+	}
+	return float64(a) / float64(b), nil
+}</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>calculator_test.go</span>
+    <span>Go testing (table-driven)</span>
+  </div>
+  <pre>package calculator
+
+import (
+	"testing"
+)
+
+func TestAdd(t *testing.T) {
+	cases := []struct {
+		a, b, want int
+	}{
+		{2, 3, 5},
+		{-1, 1, 0},
+		{0, 0, 0},
+	}
+	for _, c := range cases {
+		if got := Add(c.a, c.b); got != c.want {
+			t.Errorf("Add(%d, %d) = %d, want %d", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+func TestDivide(t *testing.T) {
+	_, err := Divide(1, 0)
+	if err == nil {
+		t.Error("Divide(1, 0) expected an error, got nil")
+	}
+
+	got, err := Divide(6, 3)
+	if err != nil {
+		t.Fatalf("Divide(6, 3) unexpected error: %v", err)
+	}
+	if got != 2.0 {
+		t.Errorf("Divide(6, 3) = %v, want 2.0", got)
+	}
+}</pre>
+</div>
+
+<h2>21.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell)</span>
+    <span>pytest -v</span>
+  </div>
+  <pre>============================= test session starts =============================
+collected 4 items
+test_calculator.py::test_divide_normal PASSED                              [ 25%]
+test_calculator.py::test_add[2-3-5] PASSED                                 [ 50%]
+test_calculator.py::test_add[-1-1-0] PASSED                                [ 75%]
+test_calculator.py::test_add[0-0-0] PASSED                                [100%]
+============================= 4 passed in 0.12s ===============================</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>go test -v</span>
+  </div>
+  <pre>=== RUN   TestAdd
+--- PASS: TestAdd (0.00s)
+=== RUN   TestDivide
+--- PASS: TestDivide (0.00s)
+PASS
+ok   calculator  0.002s</pre>
+</div>
+
+<h2>21.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>@pytest.mark.parametrize</code>: Runs the same test function with multiple argument sets.</li>
+  <li><code>pytest.raises(ValueError)</code>: Asserts that a specific exception is raised.</li>
+  <li><code>assert add(a, b) == expected</code>: Plain Python assertion—pytest rewrites it for better error messages.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>func TestXxx(t *testing.T)</code>: Test function signature required by <code>testing</code>; starts with <code>Test</code>.</li>
+  <li><code>t.Errorf(...)</code>: Reports a test failure but continues running.</li>
+  <li><code>t.Fatalf(...)</code>: Reports a failure and stops the current test immediately.</li>
+  <li>Table-driven style: iterate over a slice of cases, testing each in the loop body.</li>
+</ul>
+
+<h2>21.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Testing</div>
+  <p><strong>1. Test data:</strong> Never commit real credentials, API keys, or PII in test files. Use fixtures with synthetic data.</p>
+  <p><strong>2. Test coverage gaps:</strong> High coverage does not imply security—security-critical code paths need targeted review, not just line coverage.</p>
+  <p><strong>3. Mocks and fakes:</strong> Ensure mocks accurately mimic real behavior; a fake that always succeeds can hide security bugs.</p>
+</div>
+
+<h2>21.7 Performance Considerations</h2>
+<p>Go's test binary compiles once and runs fast. Python's pytest collects and imports modules per run. For large suites, run tests in parallel (<code>pytest -n auto</code> with <code>pytest-xdist</code>; <code>go test -parallel N</code>).</p>
+
+<h2>21.8 Practical Exercises</h2>
+<ol>
+  <li><strong>String utilities:</strong> Write a <code>reverse</code> and <code>is_palindrome</code> function, then test both with edge cases (empty string, unicode).</li>
+  <li><strong>Coverage:</strong> Run <code>go test -cover</code> and <code>coverage run -m pytest</code>; report the percentage.</li>
+  <li><strong>Failure:</strong> Intentionally introduce a bug and confirm the test suite catches it.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 21 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What is the Go testing package naming convention for test files?</li>
+    <li><strong>Question 2:</strong> What pytest decorator enables table-driven tests?</li>
+    <li><strong>Question 3:</strong> What is the difference between <code>t.Errorf</code> and <code>t.Fatalf</code>?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>*_test.go</code>.<br>
+    <strong>2:</strong> <code>@pytest.mark.parametrize</code>.<br>
+    <strong>3:</strong> <code>t.Errorf</code> continues the test; <code>t.Fatalf</code> stops it immediately.
+  </div>
+</div>
+</section>

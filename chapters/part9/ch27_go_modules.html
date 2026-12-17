@@ -1,0 +1,181 @@
+<section id="ch27">
+<h1>Chapter 27: Go Modules, Binaries, and Cross-Compilation</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+    <li>Initialize and manage a Go module with <code>go mod</code>.</li>
+    <li>Build native binaries for Windows and Linux from the same source.</li>
+    <li>Use <code>GOOS</code>/<code>GOARCH</code> for cross-compilation.</li>
+    <li>Publish and consume Go modules.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Go compiles to a single, dependency-free binary. Cross-compiling from one machine to another OS/architecture without installing toolchains is a distinctive Go strength — essential for shipping CLI tools to Windows and Linux users.</p>
+</div>
+
+<h2>27.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Dependency declaration</td>
+      <td><code>requirements.txt</code> / <code>pyproject.toml</code></td>
+      <td><code>go.mod</code></td>
+    </tr>
+    <tr>
+      <td>Lock file</td>
+      <td><code>requirements.lock</code> (pip-tools) or <code>poetry.lock</code></td>
+      <td><code>go.sum</code></td>
+    </tr>
+    <tr>
+      <td>Fetch dependencies</td>
+      <td><code>pip install -r requirements.txt</code></td>
+      <td><code>go mod tidy</code></td>
+    </tr>
+    <tr>
+      <td>Build output</td>
+      <td><code>.whl</code>, <code>.exe</code> via PyInstaller</td>
+      <td><code>.exe</code> / ELF binary via <code>go build</code></td>
+    </tr>
+    <tr>
+      <td>Cross-compile</td>
+      <td>Complex; requires target Python + bundler</td>
+      <td><code>GOOS=windows GOARCH=amd64 go build</code></td>
+    </tr>
+    <tr>
+      <td>Static linking</td>
+      <td>Not default (bundles interpreter)</td>
+      <td>Default (static, no libc needed)</td>
+    </tr>
+    <tr>
+      <td>Publish</td>
+      <td><code>twine upload</code> to PyPI</td>
+      <td>Git tag + module proxy</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>27.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>Python venv + requirements workflow</span>
+  </div>
+  <pre># Linux (Bash)
+python3 -m venv venv
+source venv/bin/activate
+pip install requests
+pip freeze &gt; requirements.txt
+
+# Windows (PowerShell)
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install requests
+pip freeze &gt; requirements.txt
+
+# Install from lock file on another machine
+pip install -r requirements.txt</pre>
+</div>
+
+<h2>27.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>Go module + cross-compilation workflow</span>
+  </div>
+  <pre># Initialize module
+go mod init example.com/calc
+
+# Add a dependency and tidy
+go get github.com/fatih/color
+go mod tidy
+
+# Build for the current platform
+go build -o calc ./cmd/calc
+
+# Cross-compile for Windows (from Linux or Windows)
+GOOS=windows GOARCH=amd64 go build -o calc.exe ./cmd/calc
+
+# Cross-compile for Linux ARM64 (e.g., Raspberry Pi)
+GOOS=linux GOARCH=arm64 go build -o calc-arm64 ./cmd/calc
+
+# List supported platforms
+go tool dist list</pre>
+</div>
+
+<h2>27.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (WSL2 Kali Bash)</span>
+    <span>Cross-compile Go binary for Windows</span>
+  </div>
+  <pre>$ GOOS=windows GOARCH=amd64 go build -o calc.exe ./cmd/calc
+$ file calc.exe
+calc.exe: PE32+ executable (console) x86-64, for MS Windows</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell)</span>
+    <span>Cross-compile Go binary for Linux</span>
+  </div>
+  <pre>PS> GOOS=linux GOARCH=amd64 go build -o calc-linux ./cmd/calc
+PS> Get-Item calc-linux | Select-Object Name, Length</pre>
+</div>
+
+<h2>27.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>pip freeze &gt; requirements.txt</code>: Records exact versions of installed packages for reproducible installs.</li>
+  <li><code>pip install -r requirements.txt</code>: Installs all pinned dependencies at once.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>go mod init</code>: Creates a <code>go.mod</code> file defining the module path.</li>
+  <li><code>go mod tidy</code>: Adds missing requirements and removes unused ones; updates <code>go.sum</code> with hashes.</li>
+  <li><code>GOOS=windows GOARCH=amd64 go build</code>: Cross-compiles — sets target operating system and architecture without installing a Windows toolchain.</li>
+  <li><code>go tool dist list</code>: Prints all supported <code>GOOS/GOARCH</code> combinations.</li>
+</ul>
+
+<h2>27.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Go Modules &amp; Distribution</div>
+  <p><strong>1. go.sum integrity:</strong> <code>go.sum</code> contains cryptographic hashes of module versions — verify it hasn't been tampered with before building.</p>
+  <p><strong>2. Module proxy:</strong> The default proxy (<code>proxy.golang.org</code>) fetches modules — use <code>GONOSUMDB</code>/<code>GONOPROXY</code> or a private proxy for internal modules.</p>
+  <p><strong>3. CGO:</strong> Disabling CGO (<code>CGO_ENABLED=0</code>) produces fully static binaries but blocks C dependencies — prefer it for distribution unless you need C interop.</p>
+  <p><strong>4. Strip symbols:</strong> Release builds can strip debug info (<code>-ldflags="-s -w"</code>) to reduce size and reverse-engineering surface.</p>
+</div>
+
+<h2>27.7 Performance Considerations</h2>
+<p>Go build times scale with dependency tree size; use the module cache (<code>GOPATH/pkg/mod</code>) for incremental builds. Cross-compilation produces a separate binary per target — no runtime interpreter overhead.</p>
+
+<h2>27.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Go module:</strong> Run <code>go mod init</code>, add a third-party package, run <code>go mod tidy</code>, and inspect <code>go.mod</code> and <code>go.sum</code>.</li>
+  <li><strong>Cross-compile:</strong> Build a Go CLI for Windows (<code>.exe</code>) and Linux (<code>ELF</code>) from the same source on one machine.</li>
+  <li><strong>Strip symbols:</strong> Compare file sizes of <code>go build</code> vs <code>go build -ldflags="-s -w"</code>.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 27 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What environment variables control Go cross-compilation targets?</li>
+    <li><strong>Question 2:</strong> What file records cryptographic hashes of Go module versions?</li>
+    <li><strong>Question 3:</strong> What flag strips symbol table and DWARF data from a Go binary?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> <code>GOOS</code> and <code>GOARCH</code>.<br>
+    <strong>2:</strong> <code>go.sum</code>.<br>
+    <strong>3:</strong> <code>-ldflags="-s -w"</code>.
+  </div>
+</div>
+</section>

@@ -1,0 +1,212 @@
+<section id="ch29">
+<h1>Chapter 29: Cryptography — Hashing, Encryption, and TLS</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Hash passwords with a strong, salted KDF (bcrypt/argon2) in Python and Go.</li>
+    <li>Use symmetric encryption (AES-GCM) correctly with random nonces.</li>
+    <li>Understand TLS basics and certificate verification.</li>
+    <li>Never roll your own cryptography.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Cryptography protects confidentiality and integrity. Misuse (weak hashes, reused nonces, disabled verification) is worse than no crypto because it creates false confidence.</p>
+</div>
+
+<div class="callout callout-warning">
+  <div class="callout-title">Authorized Use Only</div>
+  <p>Cryptographic examples here are for defensive protection of your own data. Do not use these techniques to circumvent access controls on systems you do not own or have permission to test.</p>
+</div>
+
+<h2>29.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Password hashing</td>
+      <td><code>bcrypt</code> (<code>hashpw</code>/<code>checkpw</code>)</td>
+      <td><code>golang.org/x/crypto/bcrypt</code></td>
+    </tr>
+    <tr>
+      <td>General hashing</td>
+      <td><code>hashlib.sha256</code></td>
+      <td><code>crypto/sha256</code></td>
+    </tr>
+    <tr>
+      <td>Symmetric encryption</td>
+      <td><code>cryptography</code> Fernet / AES-GCM</td>
+      <td><code>crypto/aes</code> + <code>crypto/cipher.GCM</code></td>
+    </tr>
+    <tr>
+      <td>Random bytes</td>
+      <td><code>os.urandom</code> / <code>secrets.token_bytes</code></td>
+      <td><code>crypto/rand.Read</code></td>
+    </tr>
+    <tr>
+      <td>TLS client</td>
+      <td><code>ssl</code> + <code>urllib.request</code> (verify by default)</td>
+      <td><code>crypto/tls</code> + <code>net/http</code> (verify by default)</td>
+    </tr>
+    <tr>
+      <td>Constant-time compare</td>
+      <td><code>hmac.compare_digest</code></td>
+      <td><code>subtle.ConstantTimeCompare</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>29.2 Python Implementation — Password Hashing</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>passwords.py</span>
+    <span>Python 3.12 — bcrypt password hashing</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+passwords.py - Hash and verify passwords with bcrypt.
+Install: pip install bcrypt
+"""
+import bcrypt
+
+
+def hash_password(password: str) -> str:
+    # bcrypt generates a random salt automatically
+    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
+    return hashed.decode("utf-8")
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    return bcrypt.checkpw(
+        password.encode("utf-8"), hashed.encode("utf-8")
+    )
+
+
+def main() -> None:
+    password = "CorrectHorseBatteryStaple42!"
+    stored = hash_password(password)
+
+    print("Hash stored:", stored)
+    print("Verify correct:", verify_password(password, stored))
+    print("Verify wrong:  ", verify_password("wrongpassword", stored))
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>29.3 Go Implementation — Password Hashing</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>passwords.go</span>
+    <span>Go 1.22 — bcrypt password hashing</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+func hashPassword(password string) (string, error) {
+	// bcrypt generates a random salt automatically
+	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+	return string(hashed), nil
+}
+
+func verifyPassword(password, hashed string) bool {
+	return bcrypt.CompareHashAndPassword([]byte(hashed), []byte(password)) == nil
+}
+
+func main() {
+	password := "CorrectHorseBatteryStaple42!"
+	stored, err := hashPassword(password)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println("Hash stored:", stored)
+	fmt.Println("Verify correct:", verifyPassword(password, stored))
+	fmt.Println("Verify wrong:  ", verifyPassword("wrongpassword", stored))
+}</pre>
+</div>
+
+<h2>29.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python3 passwords.py</span>
+  </div>
+  <pre>Hash stored: $2b$12$...
+Verify correct: True
+Verify wrong:  False</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run passwords.go</span>
+  </div>
+  <pre>Hash stored: $2b$12$...
+Verify correct: true
+Verify wrong:  false</pre>
+</div>
+
+<h2>29.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>bcrypt.gensalt()</code>: Generates a random salt — identical passwords produce different hashes, defeating rainbow tables.</li>
+  <li><code>bcrypt.checkpw</code>: Performs a constant-time comparison to resist timing attacks.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>bcrypt.GenerateFromPassword</code>: Salted hash; cost factor controls work (slower = more resistant to brute force).</li>
+  <li><code>bcrypt.CompareHashAndPassword</code>: Constant-time comparison.</li>
+</ul>
+
+<h2>29.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Cryptography</div>
+  <p><strong>1. Never roll your own crypto:</strong> Use vetted libraries (<code>cryptography</code>, <code>golang.org/x/crypto</code>). Custom schemes almost always have subtle flaws.</p>
+  <p><strong>2. Nonce reuse:</strong> In AES-GCM, never reuse a nonce with the same key — it exposes the authentication key.</p>
+  <p><strong>3. Timing attacks:</strong> Compare secrets with <code>hmac.compare_digest</code> / <code>subtle.ConstantTimeCompare</code>, never <code>==</code>.</p>
+  <p><strong>4. TLS verification:</strong> Never disable certificate verification (<code>verify=False</code>, <code>InsecureSkipVerify</code>) — that enables man-in-the-middle attacks.</p>
+</div>
+
+<h2>29.7 Performance Considerations</h2>
+<p>Password hashing is intentionally slow (bcrypt cost 12 ≈ ~250ms). Tune cost so legitimate login is acceptable but brute-force is expensive.</p>
+
+<h2>29.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Hash &amp; verify:</strong> Implement password hash/verify in both languages; confirm wrong passwords are rejected.</li>
+  <li><strong>Constant-time compare:</strong> Compare two secrets with <code>==</code> vs the constant-time variant and measure timing difference (informational).</li>
+  <li><strong>TLS:</strong> Fetch <code>https://example.com</code> in both languages; confirm verification succeeds. Then (in an isolated lab only) attempt a self-signed cert and observe the verification failure.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 29 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> Why should identical passwords produce different hashes?</li>
+    <li><strong>Question 2:</strong> What Python function compares hashes in constant time?</li>
+    <li><strong>Question 3:</strong> What Go package compares hashes in constant time?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> A random salt prevents rainbow-table precomputation attacks.<br>
+    <strong>2:</strong> <code>hmac.compare_digest</code>.<br>
+    <strong>3:</strong> <code>crypto/subtle</code> (<code>ConstantTimeCompare</code>).
+  </div>
+</div>
+</section>

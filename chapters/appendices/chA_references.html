@@ -1,0 +1,140 @@
+<section id="appendix-references">
+<h1>Appendix A: References &amp; Further Reading</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Purpose</div>
+  <p>Authoritative sources used across this masterclass, organized by topic, plus lab-only tools for authorized testing and side-by-side language resources.</p>
+</div>
+
+<h2>A.1 Python Official Resources</h2>
+<ul>
+  <li>Python Software Foundation — <span class="code">https://docs.python.org/3/</span> (Python 3 language reference, standard library, tutorial)</li>
+  <li>PEP 8 — Style Guide for Python Code — <span class="code">https://peps.python.org/pep-0008/</span></li>
+  <li>PEP 20 — The Zen of Python — <span class="code">https://peps.python.org/pep-0020/</span></li>
+  <li><code>cryptography</code> package — <span class="code">https://cryptography.io/</span> (vetted cryptography primitives)</li>
+  <li>PyJWT — <span class="code">https://pyjwt.readthedocs.io/</span> (JSON Web Token implementation)</li>
+  <li><code>bcrypt</code> — <span class="code">https://pypi.org/project/bcrypt/</span> (password hashing)</li>
+  <li>requests — <span class="code">https://docs.python-requests.org/</span> (HTTP client)</li>
+  <li>pika (RabbitMQ) — <span class="code">https://pika.readthedocs.io/</span> (AMQP 0-9-1 client)</li>
+  <li>websockets — <span class="code">https://websockets.readthedocs.io/</span> (WebSocket library for Python)</li>
+  <li>Docker SDK for Python — <span class="code">https://docker-py.readthedocs.io/</span></li>
+</ul>
+
+<h2>A.2 Go Official Resources</h2>
+<ul>
+  <li>The Go Programming Language — <span class="code">https://go.dev/</span> (spec, standard library, tutorial)</li>
+  <li>Effective Go — <span class="code">https://go.dev/doc/effective_go</span> (idiomatic Go practices)</li>
+  <li>Go Blog — Concurrency — <span class="code">https://blog.golang.org/</span> (channels, select, context)</li>
+  <li>golang.org/x/crypto — <span class="code">https://pkg.go.dev/golang.org/x/crypto</span> (argon2, bcrypt, subtle)</li>
+  <li>github.com/golang-jwt/jwt/v5 — <span class="code">https://pkg.go.dev/github.com/golang-jwt/jwt/v5</span> (JWT)</li>
+  <li>github.com/gorilla/websocket — <span class="code">https://pkg.go.dev/github.com/gorilla/websocket</span></li>
+  <li>github.com/docker/docker/client — <span class="code">https://pkg.go.dev/github.com/docker/docker/client</span></li>
+  <li>github.com/rabbitmq/amqp091-go — <span class="code">https://pkg.go.dev/github.com/rabbitmq/amqp091-go</span></li>
+  <li>database/sql + mattn/go-sqlite3 — <span class="code">https://pkg.go.dev/database/sql</span></li>
+</ul>
+
+<h2>A.3 Systems &amp; Architecture</h2>
+<ul>
+  <li>Intel® 64 and IA-32 Architectures Software Developer’s Manual — CPU registers, Fetch-Decode-Execute, memory hierarchy</li>
+  <li>Operating Systems: Three Easy Pieces (Arpaci-Dusseau) — processes, memory, concurrency</li>
+  <li>Computer Systems: A Programmer’s Perspective (Bryant &amp; O’Hallaron) — von Neumann model, memory, linking</li>
+  <li>PE/COFF specification — Microsoft Portable Executable format</li>
+  <li>ELF specification — Executable and Linkable Format</li>
+</ul>
+
+<h2>A.4 Networking &amp; Internet Engineering</h2>
+<ul>
+  <li>RFC 793 — Transmission Control Protocol</li>
+  <li>RFC 791 — Internet Protocol</li>
+  <li>RFC 6750 — OAuth 2.0 Bearer Token Usage</li>
+  <li>RFC 7519 — JSON Web Token (JWT)</li>
+  <li>RFC 2104 — HMAC: Keyed-Hashing for Message Authentication</li>
+  <li>HTTP/1.1 (RFC 9110–9112) — semantics and caching</li>
+</ul>
+
+<h2>A.5 Cybersecurity &amp; Secure Coding (Authorized Testing Only)</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Ethical Boundary</div>
+  <p>All tools below are for systems you own or have explicit written authorization to test, in an isolated lab (e.g., WSL2 Kali VM). Unauthorized scanning or testing is illegal and unethical.</p>
+</div>
+<ul>
+  <li>OWASP Top 10 — <span class="code">https://owasp.org/www-project-top-ten/</span> (web application security risks)</li>
+  <li>OWASP Juice Shop — intentionally vulnerable web application for lab training — <span class="code">https://owasp.org/www-project-juice-shop/</span></li>
+  <li>DVWA (Damn Vulnerable Web Application) — lab-only practice target — <span class="code">https://www.dvwa.co.uk/</span></li>
+  <li>Burp Suite Community Edition — <span class="code">https://portswigger.net/burp</span> (authorized web testing proxy)</li>
+  <li>OWASP ZAP — <span class="code">https://www.zaproxy.org/</span> (authorized web vulnerability scanner)</li>
+  <li>Nmap — <span class="code">https://nmap.org/</span> (network discovery; lab-only, authorized hosts)</li>
+  <li>MITRE ATT&amp;CK — <span class="code">https://attack.mitre.org/</span> (adversary tactics and techniques reference)</li>
+  <li>NIST SP 800-53 — security and privacy controls for information systems</li>
+  <li>bcrypt paper (Provost &amp; Mazières) — adaptive password hashing</li>
+  <li>Argon2 — winner of the Password Hashing Competition — <span class="code">https://github.com/P-H-C/phc-winner-argon2</span></li>
+</ul>
+
+<h2>A.6 Concurrency Models</h2>
+<ul>
+  <li>C.A.R. Hoare — Communicating Sequential Processes (CSP), the basis of Go channels</li>
+  <li>Go Memory Model — <span class="code">https://go.dev/ref/mem</span> (happens-before, synchronization)</li>
+  <li>Python asyncio — <span class="code">https://docs.python.org/3/library/asyncio.html</span> (cooperative event loop)</li>
+  <li>PEP 3156 — Asynchronous IO Support Rebooted (asyncio foundation)</li>
+</ul>
+
+<h2>A.7 Packaging &amp; Distribution</h2>
+<ul>
+  <li>Python Packaging User Guide — <span class="code">https://packaging.python.org/</span> (pyproject.toml, setuptools, wheels)</li>
+  <li>PyInstaller — <span class="code">https://pyinstaller.org/</span> (Python application freezing)</li>
+  <li>Go modules reference — <span class="code">https://go.dev/ref/mod</span> (go.mod, go.sum, GOOS/GOARCH)</li>
+  <li>PEP 517/518 — build system interface for Python packages</li>
+</ul>
+
+<h2>A.8 Cryptography Standards</h2>
+<ul>
+  <li>NIST SP 800-38D — Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM)</li>
+  <li>RFC 8446 — The Transport Layer Security (TLS) Protocol Version 1.3</li>
+  <li>FIPS 197 — Advanced Encryption Standard (AES)</li>
+  <li>RFC 5869 — HKDF (HMAC-based Extract-and-Expand Key Derivation Function)</li>
+  <li>never roll your own crypto — use <code>cryptography</code> (Python) or <code>crypto/</code> + <code>golang.org/x/crypto</code> (Go)</li>
+</ul>
+
+<h2>A.9 Project Source Layout</h2>
+<table class="compare">
+  <thead><tr><th>Chapter</th><th>Python File</th><th>Go File</th><th>Project Focus</th></tr></thead>
+  <tbody>
+    <tr><td>P01</td><td><code>calc.py</code></td><td><code>calc.go</code></td><td>Universal CLI Calculator</td></tr>
+    <tr><td>P02</td><td><code>hash_check.py</code></td><td><code>hash_check.go</code></td><td>Hash &amp; Integrity Verifier</td></tr>
+    <tr><td>P03</td><td><code>tree_auditor.py</code></td><td><code>tree_auditor.go</code></td><td>Directory Tree &amp; File Auditor</td></tr>
+    <tr><td>P04</td><td><code>log_filter.py</code></td><td><code>log_filter.go</code></td><td>Log File Search &amp; Filter</td></tr>
+    <tr><td>P05</td><td><code>pass_gen.py</code></td><td><code>pass_gen.go</code></td><td>Password Generator &amp; Entropy Checker</td></tr>
+    <tr><td>P06</td><td><code>csv_to_json.py</code></td><td><code>csv_to_json.go</code></td><td>CSV-to-JSON Data Converter</td></tr>
+    <tr><td>P07</td><td><code>health_check.py</code></td><td><code>health_check.go</code></td><td>HTTP Health Checker CLI</td></tr>
+    <tr><td>P08</td><td><code>tcp_ping.py</code></td><td><code>tcp_ping.go</code></td><td>Localhost TCP Port Ping</td></tr>
+    <tr><td>P09</td><td><code>port_scan.py</code></td><td><code>port_scan.go</code></td><td>Multi-Threaded Port Scanner</td></tr>
+    <tr><td>P10</td><td><code>rest_server.py</code></td><td><code>rest_server.go</code></td><td>REST API Server</td></tr>
+    <tr><td>P11</td><td><code>sqlite_crud.py</code></td><td><code>sqlite_crud.go</code></td><td>SQLite CRUD Application</td></tr>
+    <tr><td>P12</td><td><code>job_queue.py</code></td><td><code>job_queue.go</code></td><td>Background Job Queue</td></tr>
+    <tr><td>P13</td><td><code>ssh_audit.py</code></td><td><code>ssh_audit.go</code></td><td>SSH Configuration Auditor</td></tr>
+    <tr><td>P14</td><td><code>pdf_report.py</code></td><td><code>pdf_report.go</code></td><td>PDF Report Generator</td></tr>
+    <tr><td>P15</td><td><code>smtp_notify.py</code></td><td><code>smtp_notify.go</code></td><td>SMTP Email Notifier</td></tr>
+    <tr><td>P16</td><td><code>file_sync.py</code></td><td><code>file_sync.go</code></td><td>File Sync / Backup Utility</td></tr>
+    <tr><td>P17</td><td><code>vault.py</code></td><td><code>vault.go</code></td><td>Encrypted File Vault</td></tr>
+    <tr><td>P18</td><td><code>auth_service.py</code></td><td><code>auth_service.go</code></td><td>JWT Authentication Service</td></tr>
+    <tr><td>P19</td><td><code>reverse_proxy.py</code></td><td><code>reverse_proxy.go</code></td><td>Reverse Proxy / Load Balancer</td></tr>
+    <tr><td>P20</td><td><code>docker_mgr.py</code></td><td><code>docker_mgr.go</code></td><td>Docker Container Manager</td></tr>
+    <tr><td>P21</td><td><code>chat_server.py</code></td><td><code>chat_server.go</code></td><td>Distributed Chat Server</td></tr>
+    <tr><td>P22</td><td><code>log_collector.py</code></td><td><code>log_collector.go</code></td><td>Log Aggregation Collector</td></tr>
+    <tr><td>P23</td><td><code>bus_producer.py</code></td><td><code>bus_consumer.go</code></td><td>Message-Bus Producer/Consumer</td></tr>
+    <tr><td>P24</td><td><code>report_agg.py</code></td><td><code>report_agg.go</code></td><td>Vulnerability Scan Report Aggregator</td></tr>
+  </tbody>
+</table>
+
+<div class="callout callout-security">
+  <div class="callout-title">Rules of Engagement Summary</div>
+  <ul>
+    <li>Obtain written authorization from the system owner before any testing.</li>
+    <li>Define scope: in-scope and out-of-scope hosts, timing, data handling, emergency contacts.</li>
+    <li>Test only isolated lab systems you own (WSL2 Kali VM, local Docker, 127.0.0.1 services).</li>
+    <li>Never disable certificate verification (no <code>verify=False</code>, no <code>InsecureSkipVerify</code>).</li>
+    <li>Never load untrusted shared objects via FFI (ctypes/cgo); only self-compiled libraries in your own lab.</li>
+    <li>Responsible disclosure: private report to owner, reasonable remediation window (commonly 90 days), retest to verify fixes.</li>
+  </ul>
+</div>
+</section>

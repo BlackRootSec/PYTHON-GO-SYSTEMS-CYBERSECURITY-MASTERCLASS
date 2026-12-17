@@ -1,0 +1,287 @@
+<section id="ch14">
+<h1>Chapter 14: File I/O, JSON, and HTTP — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Read and write text files in both languages using context managers.</li>
+    <li>Serialize and deserialize JSON in both languages.</li>
+    <li>Make HTTP GET requests in both languages.</li>
+    <li>Compare error handling styles: exceptions vs explicit error returns.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>File I/O, JSON, and HTTP are the bread and butter of modern programming—configuration, data exchange, and web APIs. Comparing them side by side highlights Python's "batteries included" flexibility versus Go's explicit, type-safe approach.</p>
+</div>
+
+<h2>14.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Task</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Read text file</td>
+      <td><code>open(path, 'r')</code> with <code>with</code></td>
+      <td><code>os.ReadFile(path)</code> or <code>os.Open</code> + <code>bufio.Scanner</code></td>
+    </tr>
+    <tr>
+      <td>Write text file</td>
+      <td><code>open(path, 'w')</code> with <code>with</code></td>
+      <td><code>os.WriteFile(path, data, perm)</code></td>
+    </tr>
+    <tr>
+      <td>JSON parse</td>
+      <td><code>json.load(f)</code> / <code>json.loads(s)</code></td>
+      <td><code>json.Unmarshal(data, &amp;v)</code></td>
+    </tr>
+    <tr>
+      <td>JSON serialize</td>
+      <td><code>json.dump(obj, f)</code> / <code>json.dumps(obj)</code></td>
+      <td><code>json.Marshal(v)</code></td>
+    </tr>
+    <tr>
+      <td>HTTP GET</td>
+      <td><code>urllib.request.urlopen</code> or <code>requests.get</code></td>
+      <td><code>http.Get</code> or <code>http.Client.Get</code></td>
+    </tr>
+    <tr>
+      <td>Error handling</td>
+      <td><code>try/except</code></td>
+      <td><code>if err != nil</code></td>
+    </tr>
+    <tr>
+      <td>Typing</td>
+      <td>Dynamic (any JSON value)</td>
+      <td>Static (struct tags or <code>map[string]any</code>)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>14.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>file_json_http.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+file_json_http.py - File I/O, JSON, and HTTP in Python.
+"""
+
+import json
+import urllib.request
+from pathlib import Path
+
+def write_text(path: Path, content: str) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+def read_text(path: Path) -> str:
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+def write_json(path: Path, data: object) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+def read_json(path: Path) -> object:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def http_get(url: str) -> str:
+    with urllib.request.urlopen(url, timeout=10) as response:
+        return response.read().decode("utf-8")
+
+if __name__ == "__main__":
+    p = Path("data.json")
+    write_json(p, {"name": "Alice", "role": "developer"})
+    print(read_text(p))
+
+    data = read_json(p)
+    print("Parsed name:", data["name"])
+
+    try:
+        html = http_get("https://example.com")
+        print(f"HTTP GET: {len(html)} bytes")
+    except Exception as e:
+        print(f"HTTP error: {e}")</pre>
+</div>
+
+<h2>14.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>file_json_http.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"time"
+)
+
+type Person struct {
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
+func writeText(path, content string) error {
+	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+func readText(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}
+
+func writeJSON(path string, data any) error {
+	bytes, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, bytes, 0o644)
+}
+
+func readJSON(path string, v any) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, v)
+}
+
+func httpGet(url string) (string, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	return string(body), nil
+}
+
+func main() {
+	p := "data.json"
+	if err := writeJSON(p, Person{Name: "Alice", Role: "developer"}); err != nil {
+		fmt.Println("write error:", err)
+		return
+	}
+	text, err := readText(p)
+	if err != nil {
+		fmt.Println("read error:", err)
+		return
+	}
+	fmt.Println(text)
+
+	var person Person
+	if err := readJSON(p, &person); err != nil {
+		fmt.Println("parse error:", err)
+		return
+	}
+	fmt.Println("Parsed name:", person.Name)
+
+	body, err := httpGet("https://example.com")
+	if err != nil {
+		fmt.Println("HTTP error:", err)
+	} else {
+		fmt.Printf("HTTP GET: %d bytes\n", len(body))
+	}
+}</pre>
+</div>
+
+<h2>14.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python file_json_http.py</span>
+  </div>
+  <pre>{
+  "name": "Alice",
+  "role": "developer"
+}
+Parsed name: Alice
+HTTP GET: 1256 bytes</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run file_json_http.go</span>
+  </div>
+  <pre>{
+  "name": "Alice",
+  "role": "developer"
+}
+Parsed name: Alice
+HTTP GET: 1256 bytes</pre>
+</div>
+
+<h2>14.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>with open(...) as f:</code>: Guarantees file closure.</li>
+  <li><code>json.dump(data, f, indent=2)</code>: Serializes directly to a file object with pretty printing.</li>
+  <li><code>urllib.request.urlopen(url, timeout=10)</code>: Standard library HTTP with timeout.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>os.WriteFile(path, []byte(content), 0o644)</code>: Writes bytes with Unix permissions (0o644 = owner read/write, group/others read).</li>
+  <li><code>json.MarshalIndent(data, "", "  ")</code>: Pretty-printed JSON with two-space indentation.</li>
+  <li><code>type Person struct { Name string \`json:"name"\` }</code>: Struct tags control JSON field names.</li>
+  <li><code>json.Unmarshal(data, &amp;person)</code>: Decodes JSON into a struct via pointer.</li>
+  <li><code>if err != nil</code>: Every operation that can fail returns an error that must be checked.</li>
+</ul>
+
+<h2>14.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: File I/O, JSON, HTTP</div>
+  <p><strong>1. Path traversal:</strong> Validate file paths from user input before opening.</p>
+  <p><strong>2. JSON type confusion:</strong> Python's <code>json.load</code> returns arbitrary types—validate structure before accessing fields. Go's struct-based decoding is safer but requires upfront schema definition.</p>
+  <p><strong>3. HTTP SSRF:</strong> Fetching user-supplied URLs can access internal services. Validate allow-listed schemes and hosts.</p>
+  <p><strong>4. File permissions:</strong> Go's <code>0o644</code> and Python's default umask control who can read created files—use restrictive permissions for secrets.</p>
+  <p><strong>5. No TLS verification issues:</strong> Both standard libraries verify TLS certificates by default—do not disable verification.</p>
+</div>
+
+<h2>14.7 Performance Considerations</h2>
+<p>Python's <code>json</code> module is C-accelerated. Go's <code>encoding/json</code> uses reflection, which is slower but type-safe. For high-throughput JSON, consider <code>json-iterator/go</code> or <code>vcbyte</code>. HTTP clients should reuse connections via <code>http.Client</code> (Go) or a session (Python <code>requests</code>).</p>
+
+<h2>14.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Config Manager:</strong> Read/write a JSON configuration file with defaults and validation.</li>
+  <li><strong>API Client:</strong> Fetch JSON from a public API and extract specific fields.</li>
+  <li><strong>Log Aggregator:</strong> Read multiple log files, parse JSON lines, and write filtered results to a new file.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 14 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What does Go's <code>json.MarshalIndent</code> do?</li>
+    <li><strong>Question 2:</strong> What does Python's <code>with open(...)</code> guarantee?</li>
+    <li><strong>Question 3:</strong> What struct tag controls JSON field naming in Go?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> Produces pretty-printed JSON with custom indentation.<br>
+    <strong>2:</strong> The file is closed automatically when the block exits.<br>
+    <strong>3:</strong> The <code>json</code> tag, e.g. <code>\`json:"name"\`</code>.
+  </div>
+</div>
+</section>

@@ -1,0 +1,229 @@
+<section id="ch11">
+<h1>Chapter 11: Go Interfaces, Generics, and Error Handling</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Define and implement interfaces implicitly.</li>
+    <li>Write generic functions and types using type parameters.</li>
+    <li>Handle errors idiomatically with <code>if err != nil</code>, sentinel errors, and custom error types.</li>
+    <li>Use <code>defer</code>, <code>panic</code>, and <code>recover</code> appropriately.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Go achieves polymorphism through implicit interfaces and code reuse through generics. Its error handling treats errors as values—explicit, visible, and without exceptions—shaping how reliable systems software is written.</p>
+</div>
+
+<h2>11.1 Interfaces</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>interfaces.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+// Shape is an interface implemented implicitly by any type with Area()
+type Shape interface {
+	Area() float64
+}
+
+type Rectangle struct {
+	Width, Height float64
+}
+
+func (r Rectangle) Area() float64 {
+	return r.Width * r.Height
+}
+
+type Circle struct {
+	Radius float64
+}
+
+func (c Circle) Area() float64 {
+	return 3.14159 * c.Radius * c.Radius
+}
+
+func printArea(s Shape) {
+	fmt.Printf("Area: %.2f\n", s.Area())
+}
+
+func main() {
+	shapes := []Shape{
+		Rectangle{Width: 3, Height: 4},
+		Circle{Radius: 5},
+	}
+	for _, s := range shapes {
+		printArea(s)
+	}
+}</pre>
+</div>
+
+<h2>11.2 Generics</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>generics.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+// Map applies f to each element of slice s, returning a new slice.
+func Map[T, U any](s []T, f func(T) U) []U {
+	result := make([]U, len(s))
+	for i, v := range s {
+		result[i] = f(v)
+	}
+	return result
+}
+
+func main() {
+	numbers := []int{1, 2, 3, 4}
+	doubled := Map(numbers, func(i int) int { return i * 2 })
+	fmt.Println(doubled)
+
+	words := []string{"hello", "world"}
+	lengths := Map(words, func(s string) int { return len(s) })
+	fmt.Println(lengths)
+}</pre>
+</div>
+
+<h2>11.3 Error Handling</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>errors.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+// Sentinel error
+var ErrNotFound = errors.New("not found")
+
+// Custom error type
+type NotFoundError struct {
+	Resource string
+	ID       int
+}
+
+func (e *NotFoundError) Error() string {
+	return fmt.Sprintf("%s with id %d not found", e.Resource, e.ID)
+}
+
+func lookup(id int) (string, error) {
+	if id == 0 {
+		return "", ErrNotFound
+	}
+	if id < 0 {
+		return "", &NotFoundError{Resource: "user", ID: id}
+	}
+	return fmt.Sprintf("user-%d", id), nil
+}
+
+func main() {
+	for _, id := range []int{1, 0, -1} {
+		name, err := lookup(id)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				fmt.Println("sentinel: not found")
+			} else {
+				fmt.Printf("custom: %v\n", err)
+			}
+			continue
+		}
+		fmt.Println("found:", name)
+	}
+
+	// panic and recover
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Println("recovered from panic:", r)
+		}
+	}()
+	// panic("something went wrong") // uncomment to test recovery
+}</pre>
+</div>
+
+<h2>11.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run interfaces.go</span>
+  </div>
+  <pre>Area: 12.00
+Area: 78.54</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run generics.go</span>
+  </div>
+  <pre>[2 4 6 8]
+[5 5]</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run errors.go</span>
+  </div>
+  <pre>found: user-1
+sentinel: not found
+custom: user with id -1 not found</pre>
+</div>
+
+<h2>11.5 Line-by-Line Deconstruction</h2>
+<ul>
+  <li><code>type Shape interface { Area() float64 }</code>: Interfaces are satisfied implicitly—<code>Rectangle</code> and <code>Circle</code> need not declare they implement <code>Shape</code>.</li>
+  <li><code>func Map[T, U any](...)</code>: Type parameters <code>T</code> and <code>U</code> constrained by <code>any</code> (any type).</li>
+  <li><code>var ErrNotFound = errors.New("not found")</code>: Sentinel errors are compared with <code>errors.Is</code>, not <code>==</code>, to support wrapping.</li>
+  <li><code>if err != nil</code>: Go's idiomatic error check—errors are values returned alongside results.</li>
+  <li><code>recover()</code>: Catches a panicking goroutine—must be called inside a deferred function.</li>
+</ul>
+
+<h2>11.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Interfaces, Generics, Errors</div>
+  <p><strong>1. Ignored errors:</strong> Discarding <code>err</code> with <code>_</code> hides failures—always check errors, especially for file, network, and crypto operations.</p>
+  <p><strong>2. Panic in production:</strong> An unrecovered panic crashes the entire program—use <code>recover</code> at HTTP handler or goroutine boundaries to keep services alive.</p>
+  <p><strong>3. Error information leakage:</strong> Custom error types may expose internal IDs or paths—sanitize error messages before returning them to clients.</p>
+  <p><strong>4. Interface assertion:</strong> Type assertions (<code>v.(Type)</code>) can panic—use the comma-ok form <code>v, ok := i.(Type)</code>.</p>
+</div>
+
+<h2>11.7 Performance Considerations</h2>
+<p>Generics are monomorphized by the Go compiler—no runtime reflection cost. Interface calls use indirection (itable) but are fast. Avoid panics in hot paths; error returns are cheaper.</p>
+
+<h2>11.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Generic Stack:</strong> Implement a generic stack <code>Stack[T any]</code> with <code>Push</code>, <code>Pop</code>, and <code>IsEmpty</code>.</li>
+  <li><strong>Reader Interface:</strong> Define an interface with a <code>Read()</code> method and implement it for two different types.</li>
+  <li><strong>Error Wrapper:</strong> Create a function that wraps errors with <code>fmt.Errorf("...: %w", err)</code> and check with <code>errors.Is</code>.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 11 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> How does a Go type satisfy an interface?</li>
+    <li><strong>Question 2:</strong> What is the purpose of <code>errors.Is</code>?</li>
+    <li><strong>Question 3:</strong> Where must <code>recover()</code> be called to catch a panic?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> Implicitly—by implementing all the interface's methods.<br>
+    <strong>2:</strong> To check if an error in a chain matches a sentinel error, supporting wrapped errors.<br>
+    <strong>3:</strong> Inside a deferred function.
+  </div>
+</div>
+</section>

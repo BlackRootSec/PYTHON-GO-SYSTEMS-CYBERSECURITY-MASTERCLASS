@@ -1,0 +1,248 @@
+<section id="ch12">
+<h1>Chapter 12: Conditions and Loops — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Compare Python's <code>if/elif/else</code> and <code>for/while</code> with Go's <code>if/else if/else</code> and <code>for</code>.</li>
+    <li>Understand Go's single <code>for</code> loop replacing <code>while</code>, <code>for</code>, and <code>do-while</code>.</li>
+    <li>Compare truthiness (Python) vs explicit boolean conditions (Go).</li>
+    <li>Write equivalent programs in both languages side by side.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Control flow is where the philosophical divergence between Python and Go is most visible: Python favors readability and expressive truthiness, while Go favors explicitness and a single, simple looping construct.</p>
+</div>
+
+<h2>12.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Concept</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>If/else</td>
+      <td><code>if x &gt; 0:\n    ...\nelif x == 0:\n    ...\nelse:\n    ...</code></td>
+      <td><code>if x &gt; 0 {\n    ...\n} else if x == 0 {\n    ...\n} else {\n    ...\n}</code></td>
+    </tr>
+    <tr>
+      <td>Boolean conditions</td>
+      <td>Truthiness: <code>if items:</code> (empty = false)</td>
+      <td>Explicit: <code>if len(items) &gt; 0 {</code></td>
+    </tr>
+    <tr>
+      <td>For loop (iterate)</td>
+      <td><code>for item in items:</code></td>
+      <td><code>for _, item := range items {</code></td>
+    </tr>
+    <tr>
+      <td>For loop (index)</td>
+      <td><code>for i in range(len(items)):</code></td>
+      <td><code>for i := 0; i &lt; len(items); i++ {</code></td>
+    </tr>
+    <tr>
+      <td>While loop</td>
+      <td><code>while condition:</code></td>
+      <td><code>for condition {</code></td>
+    </tr>
+    <tr>
+      <td>Infinite loop</td>
+      <td><code>while True:</code></td>
+      <td><code>for {</code></td>
+    </tr>
+    <tr>
+      <td>Break / continue</td>
+      <td><code>break</code> / <code>continue</code></td>
+      <td><code>break</code> / <code>continue</code></td>
+    </tr>
+    <tr>
+      <td>Loop with else</td>
+      <td><code>for ... else:</code> (else runs if no break)</td>
+      <td>No equivalent</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>12.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>control.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+control.py - Python conditions and loops.
+"""
+
+def classify(n: int) -> str:
+    if n > 0:
+        return "positive"
+    elif n < 0:
+        return "negative"
+    else:
+        return "zero"
+
+def find_even(numbers: list[int]) -> int | None:
+    for n in numbers:
+        if n % 2 == 0:
+            return n
+    else:
+        return None  # runs only if loop completes without return
+
+def countdown(n: int) -> None:
+    while n > 0:
+        print(n)
+        n -= 1
+
+if __name__ == "__main__":
+    print(classify(5))
+    print(classify(-3))
+    print(classify(0))
+    print(find_even([1, 3, 5]))
+    print(find_even([1, 4, 5]))
+    countdown(3)</pre>
+</div>
+
+<h2>12.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>control.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import "fmt"
+
+func classify(n int) string {
+	if n > 0 {
+		return "positive"
+	} else if n < 0 {
+		return "negative"
+	} else {
+		return "zero"
+	}
+}
+
+func findEven(numbers []int) int {
+	for _, n := range numbers {
+		if n%2 == 0 {
+			return n
+		}
+	}
+	return -1 // sentinel for "not found"
+}
+
+func countdown(n int) {
+	for n > 0 {
+		fmt.Println(n)
+		n--
+	}
+}
+
+func infinite() {
+	for {
+		fmt.Println("looping...")
+		break // exit after one iteration for demo
+	}
+}
+
+func main() {
+	fmt.Println(classify(5))
+	fmt.Println(classify(-3))
+	fmt.Println(classify(0))
+	fmt.Println(findEven([]int{1, 3, 5}))
+	fmt.Println(findEven([]int{1, 4, 5}))
+	countdown(3)
+	infinite()
+}</pre>
+</div>
+
+<h2>12.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>python control.py</span>
+  </div>
+  <pre>positive
+negative
+zero
+None
+4
+3
+2
+1</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal (PowerShell / Bash)</span>
+    <span>go run control.go</span>
+  </div>
+  <pre>positive
+negative
+zero
+-1
+4
+3
+2
+1
+looping...</pre>
+</div>
+
+<h2>12.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>elif n < 0:</code>: Python's chained conditionals—only one branch executes.</li>
+  <li><code>for n in numbers:</code>: Direct iteration over values; no index variable unless needed.</li>
+  <li><code>for ... else:</code>: The <code>else</code> runs only if the loop completes without <code>break</code> or <code>return</code>.</li>
+  <li><code>int | None</code>: Union type hint (Python 3.10+) indicating the function may return <code>None</code>.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>else if n < 0 {</code>: Go requires braces around all condition bodies—no implicit single-line bodies.</li>
+  <li><code>for _, n := range numbers</code>: <code>range</code> returns index and value; <code>_</code> discards the index.</li>
+  <li><code>return -1</code>: Go has no <code>None</code> or <code>null</code>; sentinel values or <code>(T, error)</code> returns express absence.</li>
+  <li><code>n--</code>: Go does not have <code>n -= 1</code>? Actually it does, but <code>n--</code> is idiomatic for decrement by one.</li>
+  <li><code>for {</code>: An infinite loop with no condition—Go's <code>for</code> is the only loop construct.</li>
+</ul>
+
+<h2>12.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Conditions and Loops</div>
+  <p><strong>1. Truthiness surprises:</strong> Python's <code>if items:</code> is false for empty lists, zero, and empty strings—an empty but valid result may be treated as absent.</p>
+  <p><strong>2. Infinite loops:</strong> Go's <code>for {</code> with no exit condition can hang a program; ensure all loops have a termination path.</p>
+  <p><strong>3. Sentinel values:</strong> Go's <code>findEven</code> returns <code>-1</code> for "not found," which collides with valid negative data. Prefer <code>(int, bool)</code> or <code>(int, error)</code> returns.</p>
+  <p><strong>4. Off-by-one:</strong> C-style <code>for i := 0; i &lt; len(items); i++</code> is prone to boundary errors; prefer <code>range</code> when possible.</p>
+</div>
+
+<h2>12.7 Performance Considerations</h2>
+<p>Python's <code>for ... in</code> is implemented in C and faster than index-based loops. Go's <code>range</code> over slices is efficient and bounds-checked. Both languages bounds-check array/slice access to prevent out-of-bounds reads.</p>
+
+<h2>12.8 Practical Exercises</h2>
+<ol>
+  <li><strong>FizzBuzz:</strong> Print numbers 1–100, replacing multiples of 3 with "Fizz", 5 with "Buzz", both with "FizzBuzz"—in both Python and Go.</li>
+  <li><strong>Linear Search:</strong> Search for a target value in a list/slice, returning its index or a not-found indicator.</li>
+  <li><strong>Input Validator:</strong> Read user input in a loop until a valid integer is entered, handling invalid input gracefully.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 12 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What does Python's <code>for ... else</code> do?</li>
+    <li><strong>Question 2:</strong> What single keyword replaces <code>while</code>, <code>for</code>, and <code>do-while</code> in Go?</li>
+    <li><strong>Question 3:</strong> In Go, what does <code>range</code> return when iterating over a slice?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> The else block runs only if the loop completes without <code>break</code> or <code>return</code>.<br>
+    <strong>2:</strong> <code>for</code>.<br>
+    <strong>3:</strong> The index and the value of each element.
+  </div>
+</div>
+</section>

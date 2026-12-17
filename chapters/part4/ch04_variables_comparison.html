@@ -1,0 +1,253 @@
+<section id="ch04">
+<h1>Chapter 4: Variables and Data Types — Python vs. Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Compare Python's dynamic typing with Go's static typing.</li>
+    <li>Understand type inference in both languages.</li>
+    <li>Examine memory layout differences between Python objects and Go primitives.</li>
+    <li>Implement equivalent variable declarations in both languages.</li>
+    <li>Analyze type conversion and zero-value semantics.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>Variables are the fundamental units of program state. Python's dynamic typing prioritizes developer velocity and flexibility, while Go's static typing catches type errors at compile time and enables the compiler to generate optimal machine code. The memory implications are profound: every Python value is a heap object with metadata, whereas Go primitives are raw bits laid out exactly as the CPU expects. This difference ripples through every performance and security decision you will make.</p>
+</div>
+
+<h2>4.1 Typing Philosophy Comparison</h2>
+
+<table class="comparison-table">
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>Python</th>
+      <th>Go</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Type System</td>
+      <td>Dynamic, strong</td>
+      <td>Static, strong</td>
+    </tr>
+    <tr>
+      <td>Type Checking</td>
+      <td>Runtime (duck typing)</td>
+      <td>Compile time</td>
+    </tr>
+    <tr>
+      <td>Variable Declaration</td>
+      <td><code>x = 42</code> (no keyword)</td>
+      <td><code>var x int = 42</code> or <code>x := 42</code></td>
+    </tr>
+    <tr>
+      <td>Type Inference</td>
+      <td>Implicit from value</td>
+      <td><code>:=</code> infers from RHS</td>
+    </tr>
+    <tr>
+      <td>Type Annotations</td>
+      <td>Optional hints (<code>x: int</code>), not enforced</td>
+      <td>Mandatory in declarations</td>
+    </tr>
+    <tr>
+      <td>Zero Values</td>
+      <td><code>None</code> for uninitialized object refs</td>
+      <td>Type-specific zero values (0, "", false, nil)</td>
+    </tr>
+    <tr>
+      <td>Memory Layout</td>
+      <td>Heap objects with headers/refcount</td>
+      <td>Stack or heap, bare primitives</td>
+    </tr>
+    <tr>
+      <td>Type Errors</td>
+      <td>Discovered at runtime (<code>TypeError</code>)</td>
+      <td>Discovered at compile time</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>4.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>variables.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+variables.py - Python dynamic typing and data types demonstration.
+"""
+
+import sys
+
+# Dynamic typing: variable names refer to objects; type is determined at runtime.
+age = 25                 # int object
+price = 19.99            # float object
+name = "Alice"           # str object
+is_active = True         # bool object
+
+print(f"age       = {age}      (type: {type(age).__name__}, size: {sys.getsizeof(age)} bytes)")
+print(f"price     = {price}    (type: {type(price).__name__}, size: {sys.getsizeof(price)} bytes)")
+print(f"name      = {name}     (type: {type(name).__name__}, size: {sys.getsizeof(name)} bytes)")
+print(f"is_active = {is_active}(type: {type(is_active).__name__}, size: {sys.getsizeof(is_active)} bytes)")
+
+# Re-binding to a different type is allowed (dynamic typing)
+age = "twenty-five"      # now refers to a str object
+print(f"After rebinding, age = {age} (type: {type(age).__name__})")
+
+# Type hints (static analysis only, no runtime enforcement)
+def process_value(value: int) -> int:
+    return value * 2
+
+# Attempting to pass a string to a hinted int parameter does NOT raise at runtime
+result = process_value("not an int")  # Type checkers warn; CPython runs it
+print(f"process_value result: {result}")</pre>
+</div>
+
+<h2>4.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>variables.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"fmt"
+	"unsafe"
+)
+
+func main() {
+	// Static typing with explicit declaration and initialization
+	var age int = 25
+	var price float64 = 19.99
+	var name string = "Alice"
+	var isActive bool = true
+
+	// Short variable declaration with type inference (:=)
+	city := "New York"         // type inferred as string
+	count := 100               // type inferred as int
+
+	fmt.Printf("age      = %d   (type: %T, size: %d bytes)\n", age, age, unsafe.Sizeof(age))
+	fmt.Printf("price    = %g   (type: %T, size: %d bytes)\n", price, price, unsafe.Sizeof(price))
+	fmt.Printf("name     = %s   (type: %T, size: %d bytes)\n", name, name, unsafe.Sizeof(name))
+	fmt.Printf("isActive = %t   (type: %T, size: %d bytes)\n", isActive, isActive, unsafe.Sizeof(isActive))
+	fmt.Printf("city     = %s   (type: %T, size: %d bytes)\n", city, city, unsafe.Sizeof(city))
+	fmt.Printf("count    = %d   (type: %T, size: %d bytes)\n", count, count, unsafe.Sizeof(count))
+
+	// Zero values: declared variables are initialized to type zero values
+	var zeroInt int
+	var zeroString string
+	var zeroBool bool
+	var zeroPtr *int
+
+	fmt.Printf("\nZero values:\n")
+	fmt.Printf("zeroInt   = %d\n", zeroInt)       // 0
+	fmt.Printf("zeroStr   = %q\n", zeroString)  // ""
+	fmt.Printf("zeroBool  = %t\n", zeroBool)  // false
+	fmt.Printf("zeroPtr   = %v\n", zeroPtr) // nil
+
+	// Go does NOT allow implicit type conversion between different types
+	// var mixed int = "hello"  // compile error: cannot use "hello" (type string) as type int
+}</pre>
+</div>
+
+<h2>4.4 Line-by-Line Deconstruction</h2>
+
+<h3>Python</h3>
+<ul>
+  <li><code>age = 25</code>: Creates an integer object on the heap and binds the name <code>age</code> to it. The name itself is just a reference in a namespace dictionary.</li>
+  <li><code>sys.getsizeof(age)</code>: Returns the total bytes of the PyObject header plus digit data. A small integer on 64-bit CPython consumes 28 bytes.</li>
+  <li><code>age = "twenty-five"</code>: Rebinding a name to a different type is legal because variables are names, not typed storage locations.</li>
+  <li><code>def process_value(value: int) -> int:</code>: Type hints are metadata for static analysis tools (mypy, Pyright). CPython ignores them at runtime.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>var age int = 25</code>: Explicit static declaration. The compiler reserves storage for an <code>int</code> (8 bytes on 64-bit) and initializes it to 25.</li>
+  <li><code>city := "New York"</code>: The <code>:=</code> operator declares and initializes in one step, inferring <code>string</code> from the right-hand side. It may only be used inside functions.</li>
+  <li><code>unsafe.Sizeof(age)</code>: Returns the compile-time size in bytes. An <code>int</code> on 64-bit Go is exactly 8 bytes—no object header, no reference count.</li>
+  <li><code>var zeroInt int</code>: Declares without initialization. Go guarantees zero-value initialization (<code>0</code> for numbers, <code>""</code> for strings, <code>false</code> for booleans, <code>nil</code> for pointers/slices/maps/channels).</li>
+  <li><code>fmt.Printf("%T", age)</code>: The <code>%T</code> verb prints the dynamic type of a value.</li>
+</ul>
+
+<h2>4.5 Output Comparison</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Python Output</span>
+    <span>stdout</span>
+  </div>
+  <pre>$ python3 variables.py
+age       = 25      (type: int, size: 28 bytes)
+price     = 19.99   (type: float, size: 24 bytes)
+name      = Alice   (type: str, size: 51 bytes)
+is_active = True(type: bool, size: 24 bytes)
+After rebinding, age = twenty-five (type: str)
+process_value result: not an intnot an int</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Go Output</span>
+    <span>stdout</span>
+  </div>
+  <pre>$ go run variables.go
+age      = 25   (type: int, size: 8 bytes)
+price    = 19.99   (type: float64, size: 8 bytes)
+name     = Alice   (type: string, size: 16 bytes)
+isActive = true   (type: bool, size: 1 bytes)
+city     = New York   (type: string, size: 16 bytes)
+count    = 100   (type: int, size: 8 bytes)
+
+Zero values:
+zeroInt   = 0
+zeroStr   = ""
+zeroBool  = false
+zeroPtr   = <nil></pre>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Memory Layout Deep Dive</div>
+  <p>Notice that Go's <code>string</code> reports 16 bytes: on 64-bit systems, a Go string is a <strong>struct</strong> consisting of a pointer to the underlying byte sequence (8 bytes) and a length (8 bytes). The actual character data lives elsewhere in memory, but the string header itself is fixed at 16 bytes. Python's <code>str</code> object reports 51 bytes for "Alice" because it includes the full PyObject header, length, hash cache, UTF-8 representation, and the characters themselves.</p>
+</div>
+
+<h2>4.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: Type Systems</div>
+  <p><strong>1. Type Confusion in Python:</strong> Because Python is dynamically typed, a function expecting an <code>int</code> may receive a <code>str</code>, <code>list</code>, or <code>None</code> at runtime. If the code performs arithmetic without validation, it raises <code>TypeError</code>. In web applications, this can cause unhandled exceptions and information disclosure through stack traces.</p>
+  <p><strong>2. Compile-Time Safety in Go:</strong> Go's static type system prevents entire classes of bugs before the program ever runs. Passing a <code>string</code> where an <code>int</code> is expected is a compile error, not a runtime crash. This makes Go programs more predictable in production.</p>
+  <p><strong>3. Silent Type Conversions:</strong> Python will silently convert between numeric types in some contexts (e.g., <code>int + float</code> produces <code>float</code>). Go requires explicit conversion (<code>float64(intVal)</code>), which forces developers to acknowledge precision changes—a safety feature for financial and security-sensitive code.</p>
+</div>
+
+<h2>4.7 Performance Considerations</h2>
+<p>Python's dynamic dispatch requires type checking on every operation. Adding two Python integers involves: fetching both objects, inspecting their types, selecting the correct addition slot from the type's method table, potentially allocating a new integer object, and managing reference counts. Go's addition is a single <code>ADDQ</code> machine instruction on raw registers. For numeric workloads, Go is typically 20x-100x faster than pure Python.</p>
+
+<h2>4.8 Practical Exercises</h2>
+<ol>
+  <li><strong>Memory Footprint:</strong> Write programs in both languages that create 100,000 integers and measure total memory consumption. Explain why Python's consumption is orders of magnitude higher.</li>
+  <li><strong>Type Error Demonstration:</strong> In Python, write a function that adds two parameters and call it with incompatible types to observe the runtime <code>TypeError</code>. In Go, attempt the same and observe the compile error.</li>
+  <li><strong>Zero Value vs None:</strong> Compare Python's <code>None</code> with Go's zero values. Write a function in each language that returns a "missing" indicator and show how callers handle it.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 4 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> How many bytes does a small integer occupy in 64-bit CPython?</li>
+    <li><strong>Question 2:</strong> What happens in Go if you declare <code>var x int</code> without initializing it?</li>
+    <li><strong>Question 3:</strong> Can a Python variable be rebound to a different type after assignment?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> 28 bytes on 64-bit CPython (PyObject header + digit data).<br>
+    <strong>2:</strong> It is initialized to the zero value <code>0</code>; Go guarantees zero-value initialization.<br>
+    <strong>3:</strong> Yes. Python variables are names bound to objects; rebinding to a different type is permitted.
+  </div>
+</div>
+</section>

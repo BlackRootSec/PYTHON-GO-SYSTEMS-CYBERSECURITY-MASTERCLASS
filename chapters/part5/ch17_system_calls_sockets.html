@@ -1,0 +1,240 @@
+<section id="ch17">
+<h1>Chapter 17: System Calls, Sockets, and System Programming — Python vs Go Side-by-Side</h1>
+
+<div class="callout callout-objectives">
+  <div class="callout-title">Learning Objectives</div>
+  <ul>
+    <li>Understand the system call interface between user programs and the kernel.</li>
+    <li>Create TCP/UDP sockets in both languages.</li>
+    <li>Compare blocking vs non-blocking I/O models.</li>
+    <li>Write a simple network service in Python and Go.</li>
+  </ul>
+</div>
+
+<div class="callout callout-why">
+  <div class="callout-title">Why This Concept Matters</div>
+  <p>System calls are the boundary between your program and the operating system kernel. Understanding them is essential for systems programming, network services, and security tooling. Go's concurrency model shines here with goroutines per connection.</p>
+</div>
+
+<h2>17.1 Side-by-Side Comparison Table</h2>
+
+<table class="compare">
+  <thead>
+    <tr><th>Concept</th><th>Python</th><th>Go</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>System call interface</td>
+      <td><code>os</code>, <code>socket</code>, <code>select</code> modules</td>
+      <td><code>os</code>, <code>syscall</code>, <code>net</code> packages</td>
+    </tr>
+    <tr>
+      <td>TCP socket</td>
+      <td><code>socket.socket(AF_INET, SOCK_STREAM)</code></td>
+      <td><code>net.Listen("tcp", addr)</code> / <code>net.Dial("tcp", addr)</code></td>
+    </tr>
+    <tr>
+      <td>UDP socket</td>
+      <td><code>socket.socket(AF_INET, SOCK_DGRAM)</code></td>
+      <td><code>net.ListenPacket("udp", addr)</code></td>
+    </tr>
+    <tr>
+      <td>Concurrency per connection</td>
+      <td>Threading or <code>asyncio</code></td>
+      <td>Goroutine per connection</td>
+    </tr>
+    <tr>
+      <td>Non-blocking I/O</td>
+      <td><code>select.select()</code> / <code>asyncio</code> event loop</td>
+      <td>Goroutines + channels (built-in multiplexing)</td>
+    </tr>
+    <tr>
+      <td>File descriptor</td>
+      <td><code>socket.fileno()</code></td>
+      <td><code>syscall</code> package (rarely needed directly)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>17.2 Python Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-py">
+    <span>socket_server.py</span>
+    <span>Python 3.12</span>
+  </div>
+  <pre>#!/usr/bin/env python3
+"""
+socket_server.py - TCP echo server using threading (Python).
+Authorized lab use only — bind to localhost or 127.0.0.1.
+"""
+
+import socket
+import threading
+
+
+def handle_client(conn: socket.socket, addr: tuple[str, int]) -> None:
+    with conn:
+        print(f"[+] Connection from {addr}")
+        while True:
+            data = conn.recv(4096)
+            if not data:
+                break
+            conn.sendall(data)  # echo back
+    print(f"[-] Connection closed {addr}")
+
+
+def main() -> None:
+    HOST = "127.0.0.1"  # localhost only — lab isolation
+    PORT = 9090
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind((HOST, PORT))
+        server.listen()
+        print(f"[*] Listening on {HOST}:{PORT}")
+        while True:
+            conn, addr = server.accept()
+            thread = threading.Thread(target=handle_client, args=(conn, addr), daemon=True)
+            thread.start()
+
+
+if __name__ == "__main__":
+    main()</pre>
+</div>
+
+<h2>17.3 Go Implementation</h2>
+
+<div class="code-container">
+  <div class="code-header code-header-go">
+    <span>socket_server.go</span>
+    <span>Go 1.22</span>
+  </div>
+  <pre>package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"net"
+)
+
+func handleClient(conn net.Conn) {
+	defer conn.Close()
+	reader := bufio.NewReaderSize(conn, 4096)
+	fmt.Printf("[+] Connection from %s\n", conn.RemoteAddr())
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if err != io.EOF {
+				fmt.Printf("[-] Read error from %s: %v\n", conn.RemoteAddr(), err)
+			}
+			fmt.Printf("[-] Connection closed %s\n", conn.RemoteAddr())
+			return
+		}
+		if _, writeErr := conn.Write([]byte(line)); writeErr != nil {
+			fmt.Printf("[-] Write error to %s: %v\n", conn.RemoteAddr(), writeErr)
+			return
+		}
+	}
+}
+
+func main() {
+	listener, err := net.Listen("tcp", "127.0.0.1:9090")
+	if err != nil {
+		fmt.Println("Listen error:", err)
+		return
+	}
+	defer listener.Close()
+	fmt.Println("[*] Listening on 127.0.0.1:9090")
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			fmt.Println("Accept error:", err)
+			continue
+		}
+		go handleClient(conn) // goroutine per connection
+	}
+}</pre>
+</div>
+
+<h2>17.4 Output Examples</h2>
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal 1 (WSL2 Kali Bash)</span>
+    <span>python3 socket_server.py</span>
+  </div>
+  <pre>[*] Listening on 127.0.0.1:9090
+[+] Connection from ('127.0.0.1', 54321)
+[-] Connection closed ('127.0.0.1', 54321)</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal 2 (WSL2 Kali Bash)</span>
+    <span>echo "hello" | nc 127.0.0.1 9090</span>
+  </div>
+  <pre>hello</pre>
+</div>
+
+<div class="code-container">
+  <div class="code-header code-header-bash">
+    <span>Terminal 1 (WSL2 Kali Bash)</span>
+    <span>go run socket_server.go</span>
+  </div>
+  <pre>[*] Listening on 127.0.0.1:9090
+[+] Connection from 127.0.0.1:54321
+[-] Connection closed 127.0.0.1:54321</pre>
+</div>
+
+<h2>17.5 Line-by-Line Deconstruction</h2>
+<h3>Python</h3>
+<ul>
+  <li><code>socket.AF_INET</code>: IPv4 address family.</li>
+  <li><code>socket.SOCK_STREAM</code>: TCP (reliable, ordered, byte stream).</li>
+  <li><code>SO_REUSEADDR</code>: Allows rebinding to a port in TIME_WAIT state.</li>
+  <li><code>daemon=True</code>: Threads die when the main program exits.</li>
+</ul>
+
+<h3>Go</h3>
+<ul>
+  <li><code>net.Listen("tcp", "127.0.0.1:9090")</code>: Creates a TCP listener bound to localhost.</li>
+  <li><code>go handleClient(conn)</code>: Spawns a goroutine per connection—cheap, concurrent, scales to thousands.</li>
+  <li><code>bufio.NewReaderSize</code>: Buffered reading for efficient line-by-line parsing.</li>
+</ul>
+
+<h2>17.6 Security Implications</h2>
+<div class="callout callout-security">
+  <div class="callout-title">Security Analysis: System Programming</div>
+  <p><strong>1. Bind to localhost in labs:</strong> Use <code>127.0.0.1</code> or <code>::1</code> for testing—never bind to <code>0.0.0.0</code> on untrusted networks.</p>
+  <p><strong>2. Buffer sizes:</strong> Fixed-size reads (<code>recv(4096)</code>) can truncate large messages—implement proper framing for production protocols.</p>
+  <p><strong>3. Denial of service:</strong> Unlimited thread/goroutine creation per connection can exhaust memory. Use connection limits or a worker pool.</p>
+  <p><strong>4. No authentication/encryption:</strong> These are plain TCP sockets—add TLS and auth for any real service.</p>
+  <p><strong>5. Authorized testing only:</strong> Network scanning and traffic interception require explicit written authorization and isolated lab environments.</p>
+</div>
+
+<h2>17.7 Performance Considerations</h2>
+<p>Python threads are OS threads, limited by the GIL for CPU work but fine for I/O. Go goroutines (~2KB stacks, M:N scheduler) scale far better for many concurrent connections. For high-concurrency network services, Go is significantly more efficient.</p>
+
+<h2>17.8 Practical Exercises</h2>
+<ol>
+  <li><strong>TCP client:</strong> Write a client that connects to the echo server, sends a message, and prints the response—in both languages.</li>
+  <li><strong>UDP echo server:</strong> Build a connectionless UDP echo server in both languages.</li>
+  <li><strong>Concurrency test:</strong> Open 100 simultaneous connections to each server and measure response time.</li>
+</ol>
+
+<div class="quiz-box">
+  <div class="quiz-question">Chapter 17 Knowledge Review</div>
+  <ol class="quiz-answers">
+    <li><strong>Question 1:</strong> What does <code>SOCK_STREAM</code> mean in Python's socket API?</li>
+    <li><strong>Question 2:</strong> What concurrency unit does Go use per connection?</li>
+    <li><strong>Question 3:</strong> Why bind to <code>127.0.0.1</code> rather than <code>0.0.0.0</code> in a lab?</li>
+  </ol>
+  <div class="answer-key">
+    <strong>Answer Key:</strong><br>
+    <strong>1:</strong> TCP — reliable, ordered, byte-stream delivery.<br>
+    <strong>2:</strong> A goroutine.<br>
+    <strong>3:</strong> Limits exposure to the local machine only, preventing unauthorized external access.
+  </div>
+</div>
+</section>
